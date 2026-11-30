@@ -42,8 +42,10 @@ class Xsection(AquiferData):
     z : array or list
         elevation tops and bottoms of the layers from the top down,
         leaky layers may have zero thickness
-    npor : float, array or list
-        porosity of all aquifer layers from the top down
+    poraq : float, array or list
+        porosity of aquifers
+    porll : float, array or list
+        porosity of leaky layers
     ltype : string, array or list
         type of the layers: 'a' for aquifer, 'l' for leaky layer
     hstar : float, optional
@@ -52,15 +54,30 @@ class Xsection(AquiferData):
         infiltration rate, only read if topboundary='conf'
     name : string, optional
         name of the inhomogeneity
-
+    npor : float, array or list
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     tiny = 1e-12
 
     def __init__(
-        self, model, x1, x2, kaq, c, z, npor, ltype, model3d, hstar, N, name=None
+        self,
+        model,
+        x1,
+        x2,
+        kaq,
+        c,
+        z,
+        poraq,
+        porll,
+        ltype,
+        model3d,
+        hstar,
+        N,
+        name=None,
     ):
-        super().__init__(model, kaq, c, z, npor, ltype, model3d)
+        super().__init__(model, kaq, c, z, poraq, porll, ltype, model3d)
         self.x1 = x1
         self.x2 = x2
         self.hstar = hstar
@@ -354,11 +371,12 @@ class XsectionMaq(Xsection):
         if float, resistance is the same for all leaky layers
         if topboundary='conf': length is number of aquifers - 1
         if topboundary='semi': length is number of aquifers
-    npor : float, array or list
-        porosity of all aquifers and leaky layers from the top down
+    poraq : float, array or list
+        porosity of aquifers and leaky layers from the top down
         if float, porosity is the same for all layers
-        if topboundary='conf': length is 2 * number of aquifers - 1
-        if topboundary='semi': length is 2 * number of aquifers
+    porll : float, array or list
+        porosity of leaky layers from the top down
+        if float, porosity is the same for all leaky layers
     topboundary : string, 'conf' or 'semi' (default is 'conf')
         indicating whether the top is confined ('conf') or
         semi-confined ('semi')
@@ -366,6 +384,9 @@ class XsectionMaq(Xsection):
         head value above semi-confining top, only read if topboundary='semi'
     N : float (default is None)
         infiltration rate, only read if topboundary='conf'
+    npor : float, array or list, optional
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     def __init__(
@@ -376,25 +397,24 @@ class XsectionMaq(Xsection):
         kaq=1,
         z=None,
         c=None,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         hstar=None,
         N=None,
         name=None,
+        npor=None,
     ):
         if c is None:
             c = []
         if z is None:
             z = [1, 0]
-        (
-            kaq,
-            c,
-            npor,
-            ltype,
-        ) = param_maq(kaq, z, c, npor, topboundary)
+        kaq, c, poraq, porll, ltype = param_maq(
+            kaq, z, c, poraq, porll, topboundary, npor=npor
+        )
         model3d = False
         super().__init__(
-            model, x1, x2, kaq, c, z, npor, ltype, model3d, hstar, N, name=name
+            model, x1, x2, kaq, c, z, poraq, porll, ltype, model3d, hstar, N, name=name
         )
 
 
@@ -426,11 +446,10 @@ class Xsection3D(Xsection):
         vertical anisotropy ratio vertical k divided by horizontal k
         if float, value is the same for all layers
         length is number of layers
-    npor : float, array or list
-        porosity of all aquifer layers from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is number of layers
-        if topboundary='semi': length is number of layers + 1
+    poraq : float, array or list
+        porosity of aquifers and leaky layers
+    porll : float, array or list
+        porosity of leaky layers
     topboundary : string, 'conf' or 'semi' (default is 'conf')
         indicating whether the top is confined ('conf') or
         semi-confined ('semi')
@@ -444,6 +463,9 @@ class Xsection3D(Xsection):
         infiltration rate, only read if topboundary='conf'
     name : string, optional
         name of the inhomogeneity
+    npor : float, array or list, optional
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     def __init__(
@@ -454,40 +476,42 @@ class Xsection3D(Xsection):
         kaq,
         z=None,
         kzoverkh=1,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         hstar=None,
         topres=None,
         topthick=0.0,
         N=None,
         name=None,
+        npor=None,
     ):
         if z is None:
             z = [1, 0]
-        (
-            kaq,
-            kzoverkh,
-            c,
-            npor,
-            ltype,
-        ) = param_3d(kaq, z, kzoverkh, npor, topboundary, topres)
-        if topboundary == "semi":
+        kaq, kzoverkh, c, poraq, porll, ltype = param_3d(
+            kaq, z, kzoverkh, poraq, porll, topboundary, topres, npor=npor
+        )
+        if topboundary.startswith("sem"):
             z = np.hstack((z[0] + topthick, z))
         model3d = True
         super().__init__(
-            model, x1, x2, kaq, c, z, npor, ltype, model3d, hstar, N, name=name
+            model, x1, x2, kaq, c, z, poraq, porll, ltype, model3d, hstar, N, name=name
         )
         self.kzoverkh = kzoverkh
 
 
 class StripInhom(Xsection):
-    def __init__(self, model, x1, x2, kaq, c, z, npor, ltype, hstar, N, name=None):
+    def __init__(
+        self, model, x1, x2, kaq, c, z, poraq, porll, ltype, hstar, N, name=None
+    ):
         warnings.warn(
             "'StripInhom' is deprecated and has been renamed to 'Xsection'",
             DeprecationWarning,
             stacklevel=2,
         )
-        super().__init__(model, x1, x2, kaq, c, z, npor, ltype, hstar, N, name=name)
+        super().__init__(
+            model, x1, x2, kaq, c, z, poraq, porll, ltype, hstar, N, name=name
+        )
 
 
 class StripInhomMaq(XsectionMaq):
@@ -499,18 +523,34 @@ class StripInhomMaq(XsectionMaq):
         kaq=1,
         z=None,
         c=None,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         hstar=None,
         N=None,
         name=None,
+        npor=None,
     ):
         warnings.warn(
             "'StripInhomMaq' is deprecated and has been renamed to 'XsectionMaq'",
             DeprecationWarning,
             stacklevel=2,
         )
-        super().__init__(model, x1, x2, kaq, z, c, npor, topboundary, hstar, N, name)
+        super().__init__(
+            model,
+            x1,
+            x2,
+            kaq,
+            z,
+            c,
+            poraq,
+            porll,
+            topboundary,
+            hstar,
+            N,
+            name,
+            npor=npor,
+        )
 
 
 class StripInhom3D(Xsection3D):
@@ -522,13 +562,15 @@ class StripInhom3D(Xsection3D):
         kaq,
         z=None,
         kzoverkh=1,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         hstar=None,
         topres=None,
         topthick=0.0,
         N=None,
         name=None,
+        npor=None,
     ):
         warnings.warn(
             "'StripInhom3D' is deprecated and has been renamed to 'Xsection3D'",
@@ -542,11 +584,13 @@ class StripInhom3D(Xsection3D):
             kaq,
             z,
             kzoverkh,
-            npor,
+            poraq,
+            porll,
             topboundary,
             hstar,
             topres,
             topthick,
             N,
             name,
+            npor=npor,
         )

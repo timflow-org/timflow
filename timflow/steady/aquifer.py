@@ -18,7 +18,7 @@ __all__ = ["Aquifer", "SimpleAquifer"]
 
 
 class AquiferData:
-    def __init__(self, model, kaq, c, z, npor, ltype, model3d=False):
+    def __init__(self, model, kaq, c, z, poraq, porll, ltype, model3d=False):
         """Initialize aquifer data.
 
         Parameters
@@ -31,8 +31,10 @@ class AquiferData:
             Resistance of the leaky layers.
         z : float or array of floats
             Elevations of the tops of the layers.
-        npor : float or array of floats
+        poraq : float or array of floats
             Porosity of the aquifer(s).
+        porll : float or array of floats
+            Porosity of the leaky layers.
         ltype : string or array of strings
             Type of the layers: 'a' for aquifer, 'l' for leaky layer.
         model3d : bool, optional
@@ -50,7 +52,8 @@ class AquiferData:
         self.z = np.atleast_1d(z)
         self.Hlayer = self.z[:-1] - self.z[1:]  # thickness of all layers
         self.nlayers = len(self.z) - 1
-        self.npor = np.atleast_1d(npor)
+        self.poraq = np.atleast_1d(poraq).astype(float)
+        self.porll = np.atleast_1d(porll).astype(float)
         self.ltype = np.atleast_1d(ltype)
         # tag indicating whether an aquifer is Laplace (confined on top)
         if self.ltype[0] == "a":
@@ -82,12 +85,6 @@ class AquiferData:
             self.zlltop = np.hstack((self.z[0], self.zlltop))
             self.zllbot = np.hstack((self.z[0], self.zllbot))
         self.Hll = self.zlltop - self.zllbot
-        self.nporaq = self.npor[self.ltype == "a"]
-        if self.ltype[0] == "a":
-            self.nporll = np.ones(len(self.npor[self.ltype == "l"]) + 1)
-            self.nporll[1:] = self.npor[self.ltype == "l"]
-        else:
-            self.nporll = self.npor[self.ltype == "l"]
         self.model3d = model3d
         # set reference to top boundary for background aquifers and inhoms
         self.topbc = None  # top boundary condition element, if any
@@ -197,8 +194,8 @@ class Aquifer(AquiferData):
     Extends AquiferData and supports inhomogeneities within a model.
     """
 
-    def __init__(self, model, kaq, c, z, npor, ltype, model3d=False):
-        super().__init__(model, kaq, c, z, npor, ltype, model3d=model3d)
+    def __init__(self, model, kaq, c, z, poraq, porll, ltype, model3d=False):
+        super().__init__(model, kaq, c, z, poraq, porll, ltype, model3d=model3d)
         self.inhomdict = {}
         self.area = 1e300  # Needed to find smallest inhom
 

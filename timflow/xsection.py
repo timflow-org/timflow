@@ -917,7 +917,8 @@ class XsectionMaq(UnifiedInhom1D):
             kaq=kaq,
             z=z,
             c=c,
-            npor=poraq,
+            poraq=poraq,
+            porll=porll,
             topboundary=steady_topboundary,
             hstar=self.hsteady,
             N=self.Nsteady,
@@ -987,7 +988,9 @@ class Xsection3D(UnifiedInhom1D):
         loading efficiency of the leaky layer
         only used when topboundary='semi' and hstar varies with time
     poraq : float, array or list
-        porosity of all aquifer layers from the top down
+        porosity of all aquifer layers
+    porll : float, array or list
+        porosity of all leaky layers
     topboundary : string, 'conf', 'semi', 'phreatic', or 'leaky' (default is 'conf')
         indicating whether the top is confined ('con' is enough), phreatic ('phr' is
         enough), semi-confined ('sem' is enough), or a leaky layer ('lea' is enough).
@@ -1030,6 +1033,7 @@ class Xsection3D(UnifiedInhom1D):
         leffaq=0,
         leffll=0,
         poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         topres=0,
         topthick=0,
@@ -1051,6 +1055,11 @@ class Xsection3D(UnifiedInhom1D):
             label=name,
         )
         # steady model
+        steady_topboundary = (
+            "conf"
+            if topboundary.startswith("con") or topboundary.startswith("phr")
+            else "semi"
+        )
         self.steady = tfs.Xsection3D(
             model.steady,
             x1,
@@ -1058,8 +1067,9 @@ class Xsection3D(UnifiedInhom1D):
             kaq,
             z=z,
             kzoverkh=kzoverkh,
-            npor=poraq,
-            topboundary=topboundary,
+            poraq=poraq,
+            porll=porll,
+            topboundary=steady_topboundary,
             hstar=self.hsteady,
             topres=topres,
             topthick=topthick,
