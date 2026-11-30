@@ -663,3 +663,45 @@ class PlotTransientXsection(PlotBaseXsection, PlotTransient):
         if grid:
             ax.grid(True)
         return ax
+
+    def quiver_z(
+        self, x, z, t, normalize=False, ax=None, figsize=None, parallel=False, **kwargs
+    ):
+        """Quiver plot of velocity field in xz- or yz-plane.
+
+        Parameters
+        ----------
+        x : 1D array
+            coordinates of grid points in x direction
+        z : scalar
+            z-coordinate of plane in which to plot velocity field
+        t : scalar
+            time at which to plot velocity field
+        normalize : bool
+            if True, normalize velocity vectors to have length 1
+        ax : matplotlib.Axes
+            axes to plot on, default is None which creates a new figure
+        figsize : tuple of 2 values
+            size of figure
+        parallel : bool
+            if True, compute velocity grid in parallel using multiprocessing,
+            default is False
+        **kwargs
+            additional keyword arguments passed to ax.quiver()
+
+        Returns
+        -------
+        ax : matplotlib.Axes
+            axes with plot
+        """
+        return PlotTransient.quiver_z(
+            x,
+            np.zeros_like(x),
+            z,
+            t,
+            normalize=normalize,
+            ax=ax,
+            figsize=figsize,
+            parallel=parallel,
+            **kwargs,
+        )
