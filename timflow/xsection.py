@@ -197,7 +197,7 @@ class ModelXsection:
             if element.steady is not None:
                 self.steady.remove_element(element.steady)
             if element.transient is not None:
-                self.transient.removeelement(element.transient)
+                self.transient.remove_element(element.transient)
             self.elementlist.remove(element)
             if element.label is not None and element.label in self.elementdict:
                 del self.elementdict[element.label]
@@ -233,6 +233,12 @@ class ModelXsection:
             If no inhomogeneity with the given label is in the model.
         """
         if label in self.inhomdict:
+            inhom = self.inhomdict[label]
+            if inhom.steady is not None:
+                self.steady.aq.remove_inhom(inhom.steady)
+            if inhom.transient is not None:
+                self.transient.aq.remove_inhom(inhom.transient)
+
             del self.inhomdict[label]
         else:
             raise ValueError(f"Inhomogeneity with label '{label}' not found.")
