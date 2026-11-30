@@ -225,6 +225,13 @@ class Aquifer(AquiferData):
                     rv = inhom
         return rv
 
+    def remove_inhom(self, inhom):
+        if inhom.name in self.inhomdict:
+            del self.inhomdict[inhom.name]
+            self.model.initialized = False
+        else:
+            raise ValueError(f"Inhomogeneity name '{inhom.name}' not found.")
+
 
 class SimpleAquifer(Aquifer):
     """Simple aquifer for cross-section models.
