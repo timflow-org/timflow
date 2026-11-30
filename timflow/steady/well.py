@@ -798,7 +798,6 @@ class WellStringBase(Element):
                 pass
             except TypeError:  # list/tuple of int
                 layers = np.atleast_1d(layers) * np.ones((self.nw, 1), dtype=int)
-
         elif isinstance(layers, np.ndarray):
             if layers.ndim == 1:
                 layers = layers * np.ones((self.nw, layers.shape[0]), dtype=int)

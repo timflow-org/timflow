@@ -173,6 +173,9 @@ class Model:
         self.initialized = True
 
     def addelement(self, e):
+        self.add_element(e)
+
+    def add_element(self, e):
         if e.label is not None:
             self.elementdict[e.label] = e
         if e.type == "g":
@@ -184,6 +187,9 @@ class Model:
         self.initialized = False
 
     def removeelement(self, e):
+        self.remove_element(e)
+
+    def remove_element(self, e):
         if e.label is not None:
             self.elementdict.pop(e.label)
         if e.type == "g":
