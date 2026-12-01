@@ -1,0 +1,38 @@
+{
+  "_type": "timflow.steady.model.ModelMaq",
+  "kwargs": {
+    "kaq": [
+      1,
+      2
+    ],
+    "z": [
+      4,
+      3,
+      2,
+      1,
+      0
+    ],
+    "c": [
+      1000,
+      1000
+    ],
+    "npor": 0.3,
+    "topboundary": "semi",
+    "hstar": 5
+  },
+  "inhoms": {},
+  "elements": [
+    {
+      "_type": "timflow.steady.linesink1d.River1D",
+      "kwargs": {
+        "xls": 0,
+        "hls": 2,
+        "res": 0,
+        "wh": 1,
+        "layers": 0,
+        "label": null
+      }
+    }
+  ],
+  "version": "0.5.0"
+}
