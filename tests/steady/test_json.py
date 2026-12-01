@@ -98,7 +98,7 @@ def test_model_maq_linesink(component: str, kwargs: dict, tmp_path) -> None:
     [
         ("ImpermeableWall", {}),
         ("ImpermeableWallString", {}),
-        ("LeakyWall", {}),
+        ("LeakyWall", {"res": 1}),
         ("LeakyWallString", {}),
     ],
 )
@@ -232,7 +232,7 @@ def test_model_3D_linesink(component: str, kwargs: dict, tmp_path) -> None:
     [
         ("ImpermeableWall", {}),
         ("ImpermeableWallString", {}),
-        ("LeakyWall", {}),
+        ("LeakyWall", {"res": 1}),
         ("LeakyWallString", {}),
     ],
 )
@@ -305,8 +305,7 @@ def test_model_xsection(component: str, kwargs: dict, tmp_path) -> None:
 @pytest.mark.parametrize(
     ("component", "kwargs"),
     [
-        ("ImpermeableWall1D", {}),
-        ("LeakyWall1D", {}),
+        ("LeakyWall1D", {"res":0.5}),
         ("LineSink1D", {}),
         ("River1D", {}),
     ],
@@ -317,6 +316,24 @@ def test_model_xsection_1D(component: str, kwargs: dict, tmp_path) -> None:
     model_in = tfs.ModelXsection()
     tfs.XsectionMaq(model_in, x1=-np.inf, x2=np.inf)
     getattr(tfs, component)(model_in, **kwargs)
+    model_in.solve()
+
+    model_in.to_json(file_path)
+
+    model_out: tfs.ModelXsection = tfs.ModelXsection.from_json(file_path)
+
+    # Assert that model_out is not a reference to model_in
+    assert model_out is not model_in
+    # Assert all kwargs are the same
+    assert model_out.to_dict() == model_in.to_dict()
+
+def test_model_xsection_wall(tmp_path) -> None:
+    file_path: Path = tmp_path / "xsection.json"
+
+    model_in = tfs.ModelXsection()
+    tfs.XsectionMaq(model_in, x1=-np.inf, x2=np.inf)
+    tfs.River1D(model_in, xls=1)
+    tfs.ImpermeableWall1D(model_in)
     model_in.solve()
 
     model_in.to_json(file_path)
