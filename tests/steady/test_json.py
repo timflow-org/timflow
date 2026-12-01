@@ -23,7 +23,7 @@ def test_model_maq_inhoms(component: str, kwargs: dict, tmp_path) -> None:
 
     getattr(tfs, component)(model_in, xy, **kwargs)
     model_in.solve()
-    
+
     model_in.to_json(file_path)
 
     model_out: tfs.ModelMaq = tfs.ModelMaq.from_json(file_path)
@@ -38,20 +38,23 @@ def test_model_maq_inhoms(component: str, kwargs: dict, tmp_path) -> None:
     ("component", "kwargs"),
     [
         ("Well", {}),
-        ("HeadWell", {}),
+        ("HeadWell", {"res": 1}),
         ("TargetHeadWell", {}),
         ("WellString", {"xy": [[-1, 0], [0, 0], [1, 0]]}),
         ("HeadWellString", {"xy": [[-1, 0], [0, 0], [1, 0]]}),
-        ("TargetHeadWellString", {"xy": [[-1, 0], [0, 0], [1, 0]]}),
+        (
+            "TargetHeadWellString",
+            {"xy": [[-1, 0], [0, 0], [1, 0]], "res": 2.0, "hcp": 1.0, "xcp": 0, "ycp": 0},
+        ),
     ],
 )
 def test_model_maq_wells(component: str, kwargs: dict, tmp_path) -> None:
     file_path: Path = tmp_path / "well.json"
 
     model_in = tfs.ModelMaq()
-    tfs.Constant(model_in)
     getattr(tfs, component)(model_in, **kwargs)
     model_in.solve()
+    
     model_in.to_json(file_path)
 
     model_out: tfs.ModelMaq = tfs.ModelMaq.from_json(file_path)
@@ -152,7 +155,7 @@ def test_model_maq_other(component: str, kwargs: dict, tmp_path) -> None:
 def test_model_3D_inhoms(component: str, kwargs: dict, tmp_path) -> None:
     file_path: Path = tmp_path / "maq.json"
     xy: list[list[int]] = [[-10, -10], [10, -10], [10, 10], [-10, 10]]
-    
+
     model_in = tfs.Model3D()
     tfs.Constant(model_in, xr=0, yr=0, hr=0)
     model_in.solve()
@@ -172,11 +175,11 @@ def test_model_3D_inhoms(component: str, kwargs: dict, tmp_path) -> None:
     ("component", "kwargs"),
     [
         ("Well", {}),
-        ("HeadWell", {}),
+        ("HeadWell", {"res": 1}),
         ("TargetHeadWell", {}),
         ("WellString", {"xy": [[-1, 0], [0, 0], [1, 0]]}),
         ("HeadWellString", {"xy": [[-1, 0], [0, 0], [1, 0]]}),
-        ("TargetHeadWellString", {"xy": [[-1, 0], [0, 0], [1, 0]]}),
+        ("TargetHeadWellString", {"xy": [[-1, 0], [0, 0], [1, 0]], "xcp": 0, "ycp": 0}),
     ],
 )
 def test_model_3D_wells(component: str, kwargs: dict, tmp_path) -> None:
@@ -185,7 +188,7 @@ def test_model_3D_wells(component: str, kwargs: dict, tmp_path) -> None:
     model_in = tfs.Model3D()
     getattr(tfs, component)(model_in, **kwargs)
     model_in.solve()
-    
+
     model_in.to_json(file_path)
 
     model_out: tfs.Model3D = tfs.Model3D.from_json(file_path)
