@@ -18,9 +18,9 @@ from timflow.transient.element import Element
 from timflow.transient.equation import (
     HeadEquation,
     HeadEquationNores,
-    MscreenDitchEquation,
     MscreenEquation,
 )
+from timflow.utils import parse_layers_for_string_element
 
 
 class LineSinkBase(Element):
@@ -175,13 +175,15 @@ class LineSinkBase(Element):
             rvy.reshape((self.nparam, aq.naq, self.model.npval)),
         )
 
-    def headinside(self, t):
+    def headinside(self, t, derivative=0):
         """The head inside the line-sink.
 
         Parameters
         ----------
         t : array or float
             time(s) for whih head is computed
+        derivative : int
+            order of the time derivative
 
         Returns
         -------
@@ -189,9 +191,9 @@ class LineSinkBase(Element):
             Head inside the line-sink for each layer that
             the line-sink is screened in
         """
-        return self.model.head(self.xc[0], self.yc[0], t)[self.layers] - self.resfach[
-            :, np.newaxis
-        ] * self.discharge(t)
+        return self.model.head(
+            self.xc[0], self.yc[0], t, layers=self.layers, derivative=derivative
+        ) - self.resfach[:, np.newaxis] * self.discharge(t, derivative=derivative)
 
     def plot(self, ax=None, layer=None):
         if ax is None:
@@ -322,7 +324,7 @@ class River(LineSinkBase, HeadEquation):
         addtomodel=True,
     ):
         """Initialize a transient head-specified line-sink."""
-        if tsandh == "fixed":
+        if isinstance(tsandh, str) and tsandh == "fixed":
             tsandh = [(0, 0)]
             etype = "z"
         else:
@@ -357,6 +359,7 @@ class LineSinkStringBase(Element):
     def __init__(
         self,
         model,
+        xy,
         tsandbc=[(0, 1)],
         layers=0,
         type="",
@@ -368,68 +371,44 @@ class LineSinkStringBase(Element):
             model,
             nparam=1,
             nunknowns=0,
-            layers=layers,
+            layers=0,
             tsandbc=tsandbc,
             type=type,
             name=name,
             label=label,
         )
+        self.xy = np.atleast_2d(xy).astype(float)
+        self.x, self.y = self.xy[:, 0], self.xy[:, 1]
+        self.nls = len(self.x) - 1
+        self.layers = parse_layers_for_string_element(layers, self.nls)
+        self.nlayers_per_child = np.array([len(row) for row in self.layers])
+        self.nlayers = int(self.nlayers_per_child.max())
         self.lslist = []
 
     def __repr__(self):
         return self.name + f" with {self.nls} segments"
 
     def initialize(self):
-        self.ncp = self.nls
-        self.nparam = self.nlayers * self.nls
-        self.nunknowns = self.nparam
-        self.xls, self.yls = np.empty((self.nls, 2)), np.empty((self.nls, 2))
-        for i, ls in enumerate(self.lslist):
+        for ls in self.lslist:
             ls.initialize()
-            self.xls[i, :] = [ls.x1, ls.x2]
-            self.yls[i, :] = [ls.y1, ls.y2]
-        # Only used for layout when it is a continuous string
-        self.xlslayout = np.hstack((self.xls[:, 0], self.xls[-1, 1]))
-        self.ylslayout = np.hstack((self.yls[:, 0], self.yls[-1, 1]))
-        self.aq = self.model.aq.find_aquifer_data(self.lslist[0].xc, self.lslist[0].yc)
+        self.ncp = self.nls
+        self.nparam = sum(ls.nparam for ls in self.lslist)
+        self.nunknowns = self.nparam
+
         self.parameters = np.zeros(
             (self.model.ngvbc, self.nparam, self.model.npval), dtype=complex
         )
         self.setbc()
-        # As parameters are only stored for the element not the list
-        # we need to combine the following
-        self.resfach = []
-        self.resfacp = []
-        for ls in self.lslist:
-            ls.initialize()
-            self.resfach.extend(ls.resfach.tolist())  # Needed in solving
-            self.resfacp.extend(ls.resfacp.tolist())  # Needed in solving
-        self.resfach = np.array(self.resfach)
-        self.resfacp = np.array(self.resfacp)
-        self.dischargeinf = np.zeros(
-            (self.nparam, self.aq.naq, self.model.npval), dtype=complex
-        )
-        self.dischargeinflayers = np.zeros((self.nparam, self.model.npval), dtype=complex)
-        self.xc, self.yc = np.zeros(self.nls), np.zeros(self.nls)
-        for i in range(self.nls):
-            self.dischargeinf[i * self.nlayers : (i + 1) * self.nlayers, :] = self.lslist[
-                i
-            ].dischargeinf[:]
-            self.dischargeinflayers[i * self.nlayers : (i + 1) * self.nlayers, :] = (
-                self.lslist[i].dischargeinflayers
-            )
-            self.xc[i : i + 1] = self.lslist[i].xc
-            self.yc[i : i + 1] = self.lslist[i].yc
 
     def potinf(self, x, y, aq=None):
         """Returns array (nunknowns, Nperiods)."""
         if aq is None:
             aq = self.model.aq.find_aquifer_data(x, y)
         rv = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
-        for i in range(self.nls):
-            rv[i * self.nlayers : (i + 1) * self.nlayers, :] = self.lslist[i].potinf(
-                x, y, aq
-            )
+        i = 0
+        for ls in self.lslist:
+            rv[i : i + ls.nparam] = ls.potinf(x, y, aq)
+            i += ls.nparam
         return rv
 
     def disvecinf(self, x, y, aq=None):
@@ -438,37 +417,33 @@ class LineSinkStringBase(Element):
             aq = self.model.aq.find_aquifer_data(x, y)
         rvx = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
         rvy = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
-        for i in range(self.nls):
-            qx, qy = self.lslist[i].disvecinf(x, y, aq)
-            rvx[i * self.nlayers : (i + 1) * self.nlayers, :] = qx
-            rvy[i * self.nlayers : (i + 1) * self.nlayers, :] = qy
+        i = 0
+        for ls in self.lslist:
+            qx, qy = ls.disvecinf(x, y, aq)
+            rvx[i : i + ls.nparam] = qx
+            rvy[i : i + ls.nparam] = qy
+            i += ls.nparam
         return rvx, rvy
 
     def headinside(self, t, derivative=0):
         """The head inside the line-sink string.
 
+        The head inside is the same for all line-sinks and layers, so it is
+        computed for the first layer of the first line-sink.
+
         Parameters
         ----------
         t : array or float
             time(s) for whih head is computed
+        derivative : int
+            order of the time derivative
 
         Returns
         -------
-        array size nline-sinks, nlayers, ntimes
-            Head inside the line-sink for each line-sink, each layer that
-            the line-sink is screened in, and each time
+        array (length ntimes)
+            Head inside the line-sink string
         """
-        rv = np.zeros((self.nls, self.nlayers, np.size(t)))
-        Q = self.discharge_list(t, derivative=derivative)
-        for i in range(self.nls):
-            rv[i, :, :] = (
-                self.model.head(self.xc[i], self.yc[i], t, derivative=derivative)[
-                    self.layers
-                ]
-                - self.resfach[i * self.nlayers : (i + 1) * self.nlayers, np.newaxis]
-                * Q[i]
-            )
-        return rv
+        return self.lslist[0].headinside(t, derivative=derivative)
 
     def plot(self, ax=None, layer=None):
         if ax is None:
@@ -478,12 +453,21 @@ class LineSinkStringBase(Element):
             ls.plot(ax=ax, layer=layer)
 
     def run_after_solve(self):
-        for i in range(self.nls):
-            self.lslist[i].parameters[:] = self.parameters[
-                :, i * self.nlayers : (i + 1) * self.nlayers, :
-            ]
+        offset = 0
+        for ls in self.lslist:
+            ls.parameters[:] = self.parameters[:, offset : offset + ls.nparam, :]
+            offset += ls.nparam
 
-    def discharge_list(self, t, derivative=0):
+    def discharge(self, t, derivative=0):
+        """Return total discharge per model layer, with shape (naq, len(t))."""
+        rv = np.zeros((self.model.aq.naq, np.size(t)))
+        for ls, q in zip(
+            self.lslist, self.discharge_per_linesink(t, derivative), strict=True
+        ):
+            np.add.at(rv, ls.layers, q)
+        return rv
+
+    def discharge_per_linesink(self, t, derivative=0):
         """The discharge of each line-sink in the string.
 
         Parameters
@@ -493,17 +477,15 @@ class LineSinkStringBase(Element):
 
         Returns
         -------
-        array size nline-sinks, nlayers, ntimes
-            Discharge for each line-sink, each layer that
-            the line-sink is screened in, and each time
+        array or list of arrays
+            Shape (nls, nlayers, ntimes) when segment layer counts
+            match; otherwise a list of (segment nlayers, ntimes) arrays.
         """
-        rv = np.zeros((self.nls, self.nlayers, np.size(t)))
-        for i in range(self.nls):
-            rv[i, :, :] = self.lslist[i].discharge(t, derivative=derivative)
-        return rv
+        rv = [ls.discharge(t, derivative=derivative) for ls in self.lslist]
+        return np.stack(rv) if len(set(self.nlayers_per_child)) == 1 else rv
 
 
-class RiverString(LineSinkStringBase, HeadEquation):
+class RiverString(LineSinkStringBase):
     r"""String of head-specified line-sinks with optional width and resistance.
 
     Inflow per unit length of line-sink is computed as:
@@ -538,10 +520,11 @@ class RiverString(LineSinkStringBase, HeadEquation):
         flow comes from both sides)
         if scalar: the width of the stream that partially penetrates the
         aquifer layer
-    layers : scalar, list or array
-        layer(s) in which element is placed
-        if scalar: element is placed in this layer
-        if list or array: element is placed in all these layers
+    layers : int, list, tuple, or array
+        A scalar or flat sequence is broadcast to every segment. A 2D array or
+        nested sequence supplies one row per segment, possibly of unequal length.
+        Use ``[[0], [1]]`` rather than ``[0, 1]`` for one layer per segment.
+        ``nlayers_per_child`` gives the counts; ``nlayers`` is their maximum.
     label: str or None
         label of element
 
@@ -561,25 +544,22 @@ class RiverString(LineSinkStringBase, HeadEquation):
         label=None,
     ):
         """Initialize a transient string of head-specified line-sinks."""
-        if tsandh == "fixed":
+        if isinstance(tsandh, str) and tsandh == "fixed":
             tsandh = [(0, 0)]
             etype = "z"
         else:
             etype = "v"
         super().__init__(
             model,
+            xy,
             tsandbc=tsandh,
             layers=layers,
             type=etype,
             name="RiverString",
             label=label,
         )
-        xy = np.atleast_2d(xy).astype(float)
-        self.x = xy[:, 0]
-        self.y = xy[:, 1]
-        self.nls = len(self.x) - 1
         self.tsandh = tsandh
-        self.res = np.atleast_1d(float(res))
+        self.res = np.atleast_1d(res).astype(float)
         self.wh = wh
         self.model.addelement(self)
 
@@ -596,15 +576,40 @@ class RiverString(LineSinkStringBase, HeadEquation):
                     tsandh=self.tsandh,
                     res=self.res,
                     wh=self.wh,
-                    layers=self.layers,
+                    layers=self.layers[i],
                     label=None,
                     addtomodel=False,
                 )
             )
         super().initialize()
-        self.pc = np.zeros(self.nls * self.nlayers)
-        for i in range(self.nls):
-            self.pc[i * self.nlayers : (i + 1) * self.nlayers] = self.lslist[i].pc
+
+    def equation(self):
+        mat = np.empty((self.nunknowns, self.model.neq, self.model.npval), dtype=complex)
+        rhs = np.empty(
+            (self.nunknowns, self.model.ngvbc, self.model.npval), dtype=complex
+        )
+        iself = self.model.elementlist.index(self)
+        jself = sum(e.nunknowns for e in self.model.elementlist[:iself])
+        if self.type == "v":
+            ivbc = self.model.ngbc + self.model.vbclist.index(self)
+        ieq = 0
+        for ls in self.lslist:
+            end = ieq + ls.nunknowns
+            matls, rhsls = ls.equation()
+            mat[ieq:end] = matls
+            rhs[ieq:end] = rhsls
+            for icp in range(ls.ncp):
+                istart = icp * ls.nlayers
+                for i in range(ls.nlayers):
+                    local = istart + i
+                    row = ieq + local
+                    mat[row, jself + row] -= (
+                        ls.resfacp[local] * ls.dischargeinflayers[local]
+                    )
+                    if self.type == "v":
+                        rhs[row, ivbc] = ls.pc[local] / self.model.p
+            ieq = end
+        return mat, rhs
 
 
 class MscreenLineSink(LineSinkBase, MscreenEquation):
@@ -662,8 +667,8 @@ class MscreenLineSink(LineSinkBase, MscreenEquation):
         self.vresfac = self.vres / (self.wv * self.L)
 
 
-class DitchString(LineSinkStringBase, MscreenDitchEquation):
-    r"""Create ditch consisting of a string of line-sink.
+class DitchString(LineSinkStringBase):
+    r"""Create ditch consisting of a string of line-sinks.
 
     The total discharge for the string is specified and divided over the line-sinks such
     that the head at the center inside each line-sink is equal. A width and resistance
@@ -700,10 +705,12 @@ class DitchString(LineSinkStringBase, MscreenDitchEquation):
         flow comes from both sides)
         if scalar: the width of the stream that partially penetrates the
         aquifer layer
-    layers : scalar, list or array
-        layer(s) in which element is placed
-        if scalar: element is placed in this layer
-        if list or array: element is placed in all these layers
+    layers : int, list, tuple, or array
+        A scalar or flat sequence is broadcast to every segment. A 2D array or
+        nested sequence supplies one row per segment, possibly of unequal length.
+        Use ``[[0], [1]]`` rather than ``[0, 1]`` for one layer per segment.
+    Astorage : float or None
+        Optional surface storage area of the ditch.
     label: str or None
         label of element
     """
@@ -722,133 +729,103 @@ class DitchString(LineSinkStringBase, MscreenDitchEquation):
         """Initialize a transient ditch string with specified discharge."""
         super().__init__(
             model,
+            xy=xy,
             tsandbc=tsandQ,
             layers=layers,
             type="v",
             name="DitchString",
             label=label,
         )
-        xy = np.atleast_2d(xy).astype(float)
-        self.x, self.y = xy[:, 0], xy[:, 1]
-        self.nls = len(self.x) - 1
-        for i in range(self.nls):
-            self.lslist.append(
-                MscreenLineSink(
-                    model,
-                    x1=self.x[i],
-                    y1=self.y[i],
-                    x2=self.x[i + 1],
-                    y2=self.y[i + 1],
-                    tsandQ=tsandQ,
-                    res=res,
-                    wh=wh,
-                    layers=layers,
-                    label=None,
-                    addtomodel=False,
-                )
-            )
+        self.res = res
+        self.wh = wh
         self.Astorage = Astorage
         self.model.addelement(self)
 
     def initialize(self):
+        self.lslist = []
+        for i in range(self.nls):
+            self.lslist.append(
+                MscreenLineSink(
+                    self.model,
+                    x1=self.x[i],
+                    y1=self.y[i],
+                    x2=self.x[i + 1],
+                    y2=self.y[i + 1],
+                    tsandQ=self.tsandbc,
+                    res=self.res,
+                    wh=self.wh,
+                    layers=self.layers[i],
+                    label=None,
+                    addtomodel=False,
+                )
+            )
         super().initialize()
-        # set vresfac to zero, as I don't quite know what it would mean if
-        # it is not zero
-        self.vresfac = np.zeros_like(self.resfach)
 
-
-class DitchString2(LineSinkStringBase, MscreenDitchEquation):
-    r"""Create ditch consisting of a string of line-sink.
-
-    The total discharge for the string is specified and divided over the line-sinks such
-    that the head at the center inside each line-sink is equal. A width and resistance
-    may optionally be specified.
-
-    Inflow per unit length of line-sink is computed as:
-
-    .. math::
-        \sigma = w(h_{aq} - h_{ls})/c
-
-    where :math:`c` is the resistance of the bottom of the line-sink,
-    :math:`w` is the width over which water enters the line-sink,
-    :math:`h_{aq}` is the head in the aquifer at the center of the line-sink,
-    :math:`h_{ls}` is the specified head inside the line-sink
-    Note that all that matters is the conductance term :math:`w/c` but
-    both are specified separately
-
-    Parameters
-    ----------
-    model : Model object
-        Model to which the element is added
-    xy : array or list
-        list or array of (x,y) pairs of coordinates of end-points of
-        line-sinks in string
-    tsandQ : list or 2D array of (time, discharge) values
-        if list or 2D array: pairs of time and discharge after that time
-    res : scalar (default is 0)
-        resistance of line-sink
-    wh : scalar or str
-        distance over which water enters line-sink
-        if 'H': (default) distance is equal to the thickness of the aquifer
-        layer (when flow comes mainly from one side)
-        if '2H': distance is twice the thickness of the aquifer layer (when
-        flow comes from both sides)
-        if scalar: the width of the stream that partially penetrates the
-        aquifer layer
-    layers : scalar, list or array
-        layer(s) in which element is placed
-        if scalar: element is placed in this layer
-        if list or array: element is placed in all these layers
-    label: str or None
-        label of element
-    """
-
-    def __init__(
-        self,
-        model,
-        xy=[(-1, 0), (1, 0)],
-        tsandQ=[(0, 1)],
-        res=0,
-        wh="H",
-        layers=0,
-        Astorage=None,
-        label=None,
-    ):
-        super().__init__(
-            model,
-            tsandbc=tsandQ,
-            layers=layers,
-            type="v",
-            name="DitchString",
-            label=label,
+    def equation(self):
+        """Build equal-head equations and a total-discharge balance for the ditch."""
+        mat = np.empty((self.nunknowns, self.model.neq, self.model.npval), dtype=complex)
+        rhs = np.empty(
+            (self.nunknowns, self.model.ngvbc, self.model.npval), dtype=complex
         )
-        xy = np.atleast_2d(xy).astype(float)
-        self.x, self.y = xy[:, 0], xy[:, 1]
-        self.nls = len(self.x) - 1
-        for i in range(self.nls):
-            self.lslist.append(
-                MscreenLineSink(
-                    model,
-                    x1=self.x[i],
-                    y1=self.y[i],
-                    x2=self.x[i + 1],
-                    y2=self.y[i + 1],
-                    tsandQ=tsandQ,
-                    res=res,
-                    wh=wh,
-                    layers=layers,
-                    label=None,
-                    addtomodel=False,
-                )
-            )
-        self.Astorage = Astorage
-        self.model.addelement(self)
+        iself = self.model.elementlist.index(self)
+        jself = sum(e.nunknowns for e in self.model.elementlist[:iself])
+        ivbc = self.model.ngbc + self.model.vbclist.index(self)
+        ieq = 0
+        head_rows = []
+        for ls in self.lslist:
+            end = ieq + ls.nunknowns
+            matls, rhsls = ls.equation()
+            mat[ieq:end] = matls
+            rhs[ieq:end] = rhsls
+            for icp in range(ls.ncp):
+                local = icp * ls.nlayers
+                first = ieq + local
+                last = first + ls.nlayers - 1
+                for i in range(ls.nlayers - 1):
+                    mat[first + i, jself + first + i] -= (
+                        ls.resfach[local + i] * ls.dischargeinflayers[local + i]
+                    )
+                    mat[first + i, jself + first + i + 1] += (
+                        ls.resfach[local + i + 1] * ls.dischargeinflayers[local + i + 1]
+                    )
 
-    def initialize(self):
-        super().initialize()
-        # set vresfac to zero, as I don't quite know what it would mean if
-        # it is not zero
-        self.vresfac = np.zeros_like(self.resfach)
+                mat[last] = 0
+                rhs[last] = 0
+                col = 0
+                for e in self.model.elementlist:
+                    if e.nunknowns:
+                        mat[last, col : col + e.nunknowns] = (
+                            e.potinflayers(ls.xc[icp], ls.yc[icp], ls.layers)[0]
+                            / ls.aq.T[ls.layers[0]]
+                        )
+                        col += e.nunknowns
+                mat[last, jself + first] -= (
+                    ls.resfach[local] * ls.dischargeinflayers[local]
+                )
+                for i, e in enumerate(self.model.gbclist):
+                    rhs[last, i] = (
+                        -e.unitpotentiallayers(ls.xc[icp], ls.yc[icp], ls.layers)[0]
+                        / ls.aq.T[ls.layers[0]]
+                    )
+                head_rows.append(last)
+            ieq = end
+
+        first_mat = mat[head_rows[0]].copy()
+        first_rhs = rhs[head_rows[0]].copy()
+        for current, following in zip(head_rows[:-1], head_rows[1:], strict=True):
+            mat[current] -= mat[following]
+            rhs[current] -= rhs[following]
+
+        mat[-1] = 0
+        mat[-1, jself : jself + self.nparam] = 1
+        rhs[-1] = 0
+        if self.Astorage is not None:
+            factor = self.Astorage * self.model.p**2
+            mat[-1] -= factor * first_mat
+            # Keep each given boundary's storage contribution in its own RHS column.
+            rhs[-1] -= factor * first_rhs
+        rhs[-1, ivbc] += 1
+        return mat, rhs
 
 
 class LineSinkHoBase(Element):
@@ -1102,7 +1079,7 @@ class RiverHo(LineSinkHoBase, HeadEquationNores):
         addtomodel=True,
     ):
         """Initialize a transient higher-order head-specified line-sink."""
-        if tsandh == "fixed":
+        if isinstance(tsandh, str) and tsandh == "fixed":
             tsandh = [(0, 0)]
             etype = "z"
         else:
@@ -1198,23 +1175,6 @@ class LineSinkDitchString(DitchString):
     def __init__(self, *args, **kwargs):
         warnings.warn(
             "LineSinkDitchString is deprecated. Use DitchString instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        super().__init__(*args, **kwargs)
-
-
-class LineSinkDitchString2(DitchString2):
-    """Deprecated alias for :class:`.DitchString2`.
-
-    .. deprecated::
-        Use :class:`.DitchString2` instead. This alias will be removed in a
-        future version.
-    """
-
-    def __init__(self, *args, **kwargs):
-        warnings.warn(
-            "LineSinkDitchString2 is deprecated. Use DitchString2 instead.",
             DeprecationWarning,
             stacklevel=2,
         )
