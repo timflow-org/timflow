@@ -456,7 +456,7 @@ class ImpermeableWallString(LeakyWallString):
 
     See Also
     --------
-    :class:`.LeakyLineDoublet`
+    :class:`.LeakyWallString`
     """
 
     def __init__(self, model, xy=[(-1, 0), (1, 0)], order=0, layers=0, label=None):
