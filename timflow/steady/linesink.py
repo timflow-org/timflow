@@ -1287,18 +1287,17 @@ class RadialCollectorWell(CollectorWell):
         radius of the caisson
     rw : float
         radius of the arms
-    nls : int
+    nls : int or array
         number of line sinks per arm
     Qw : float
         total discharge of the collector well
     res : float
         resistance of the arms
     layers : int, list, or array
-        A scalar is used for every segment. A flat sequence of length
-        ``narms`` retains the per-arm single-layer behavior. Other flat
-        sequences are broadcast to every segment. Nested rows of length
-        ``narms`` specify the layers for each arm; nested rows of length equal
-        to the total segment count specify layers per segment.
+        A scalar or flat sequence is broadcast to every arm. A 2D array or
+        nested sequence supplies one row of layers per arm; rows may have
+        unequal lengths. Use nested single-item rows such as ``[[0], [1]]``
+        for one layer per arm. Each arm's layers apply to all its segments.
     label : string, optional
         label of the collector well
 
@@ -1370,18 +1369,22 @@ class RadialCollectorWell(CollectorWell):
             angle of first arm or of each arm
         rcaisson : float
             radius of the caisson
-        layer_arms : int, list, or array
-            layer specfication for each arm, expects a list of arrays
-            or 2d-array with each row corresponding to an arm.
+        layer_arms : list or array
+            Layer indices for each arm, with one row per arm.
 
         Returns
         -------
         xy : np.array
             array of shape (N, 4) with start and end coordinates of the line sinks
             on each row: [(x1, y1, x2, y2), ...]
+        layers : list
+            Layer indices for each line sink, in the same order as ``xy``.
         """
         xy = np.empty((np.sum(nls), 4))
-        layers = np.empty(np.sum(nls), dtype="int")
+        layers = []
+        if isinstance(L, (int, float)):
+            L = L * np.ones(narms)
+        i0 = 0
         for i in range(narms):
             x = rcaisson * np.cos(angle[i]) + np.linspace(0, L[i], nls[i] + 1) * np.cos(
                 angle[i]
@@ -1389,12 +1392,12 @@ class RadialCollectorWell(CollectorWell):
             y = rcaisson * np.sin(angle[i]) + np.linspace(0, L[i], nls[i] + 1) * np.sin(
                 angle[i]
             )
-            i0 = np.sum(nls[:i])
             xy[i0 : i0 + nls[i], 0] = x[:-1]
             xy[i0 : i0 + nls[i], 1] = y[:-1]
             xy[i0 : i0 + nls[i], 2] = x[1:]
             xy[i0 : i0 + nls[i], 3] = y[1:]
-            layers[i0 : i0 + nls[i]] = layer_arms[i]
+            layers.extend([list(layer_arms[i]) for _ in range(nls[i])])
+            i0 += nls[i]
         return xy, layers
 
     def discharge_per_arm(self):
