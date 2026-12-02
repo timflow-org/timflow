@@ -245,6 +245,8 @@ class River1D(LineSink1DBase, HeadEquation):
     def initialize(self):
         LineSink1DBase.initialize(self)
         self.pc = self.hc * self.aq.T[self.layers]  # Needed in solving
+        # HeadEquation uses head, not potential; each layer has its own head loss.
+        self.resfac = np.diag(self.res / self._wh)[np.newaxis, :, :]
 
     def setparams(self, sol):
         self.parameters[:, 0] = sol
