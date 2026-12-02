@@ -15,6 +15,7 @@ import numpy as np
 from timflow.bessel import besselnumba
 from timflow.transient.element import Element
 from timflow.transient.equation import LeakyWallEquation
+from timflow.utils import parse_layers_for_string_element
 
 
 class LineDoubletHoBase(Element):
@@ -266,7 +267,106 @@ class LeakyWall(LineDoubletHoBase, LeakyWallEquation):
         )
 
 
-class LeakyWallString(Element, LeakyWallEquation):
+class LineDoubletStringBase(Element):
+    def __init__(
+        self,
+        model,
+        xy,
+        res="imp",
+        order=0,
+        layers=0,
+        name="LineDoubletStringBase",
+        label=None,
+    ):
+        super().__init__(
+            model,
+            nparam=1,
+            nunknowns=0,
+            layers=0,
+            tsandbc=[(0, 0)],
+            type="z",
+            name=name,
+            label=label,
+        )
+        self.xy = np.atleast_2d(xy).astype(float)
+        self.x, self.y = self.xy[:, 0], self.xy[:, 1]
+        self.nld = len(self.x) - 1
+        self.order = order
+        self.res = res
+        self.layers = parse_layers_for_string_element(layers, self.nld)
+        self.nlayers_per_child = np.array(
+            [len(self.layers[i]) for i in range(self.nld)], dtype=int
+        )
+        self.nlayers = int(self.nlayers_per_child.max())
+        self.ldlist = []
+
+    def __repr__(self):
+        return self.name + " with nodes " + str(self.xy)
+
+    def initialize(self):
+        for ld in self.ldlist:
+            ld.initialize()
+        self.nparam = sum(ld.nparam for ld in self.ldlist)
+        self.nunknowns = self.nparam
+        self.parameters = np.zeros(
+            (self.model.ngvbc, self.nparam, self.model.npval), dtype=complex
+        )
+
+    def equation(self):
+        mat = np.zeros((self.nunknowns, self.model.neq, self.model.npval), dtype=complex)
+        rhs = np.zeros(
+            (self.nunknowns, self.model.ngvbc, self.model.npval), dtype=complex
+        )
+        istart = 0
+        for ld in self.ldlist:
+            imat, irhs = ld.equation()
+            iend = istart + ld.nunknowns
+            mat[istart:iend] = imat
+            rhs[istart:iend] = irhs
+            istart = iend
+        return mat, rhs
+
+    def potinf(self, x, y, aq=None):
+        if aq is None:
+            aq = self.model.aq.find_aquifer_data(x, y)
+        rv = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
+        istart = 0
+        for ld in self.ldlist:
+            iend = istart + ld.nparam
+            rv[istart:iend] = ld.potinf(x, y, aq)
+            istart = iend
+        return rv
+
+    def disvecinf(self, x, y, aq=None):
+        if aq is None:
+            aq = self.model.aq.find_aquifer_data(x, y)
+        rvx = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
+        rvy = np.zeros_like(rvx)
+        istart = 0
+        for ld in self.ldlist:
+            iend = istart + ld.nparam
+            qx, qy = ld.disvecinf(x, y, aq)
+            rvx[istart:iend] = qx
+            rvy[istart:iend] = qy
+            istart = iend
+        return rvx, rvy
+
+    def plot(self, ax=None, layer=None):
+        if ax is None:
+            _, ax = plt.subplots()
+            ax.set_aspect("equal", adjustable="datalim")
+        for ld in self.ldlist:
+            ld.plot(ax=ax, layer=layer)
+
+    def run_after_solve(self):
+        istart = 0
+        for ld in self.ldlist:
+            iend = istart + ld.nparam
+            ld.parameters[:] = self.parameters[:, istart:iend, :]
+            istart = iend
+
+
+class LeakyWallString(LineDoubletStringBase):
     """Create a string of leaky wall segements consisting of line-doublets.
 
     Parameters
@@ -295,105 +395,80 @@ class LeakyWallString(Element, LeakyWallEquation):
     """
 
     def __init__(
-        self, model, xy=[(-1, 0), (1, 0)], res="imp", order=0, layers=0, label=None
+        self,
+        model,
+        xy=[(-1, 0), (1, 0)],
+        res="imp",
+        order=0,
+        layers=0,
+        label=None,
+        name="LeakyWallString",
     ):
-        Element.__init__(
-            self,
+        super().__init__(
             model,
-            nparam=1,
-            nunknowns=0,
+            xy,
+            res=res,
+            order=order,
             layers=layers,
-            tsandbc=[(0, 0)],
-            type="z",
-            name="LeakyWallString",
+            name=name,
             label=label,
         )
-        self.res = res
-        self.order = order
+        self.model.addelement(self)
+
+    def initialize(self):
         self.ldlist = []
-        xy = np.atleast_2d(xy).astype(float)
-        self.x, self.y = xy[:, 0], xy[:, 1]
-        self.nld = len(self.x) - 1
         for i in range(self.nld):
             self.ldlist.append(
                 LeakyWall(
-                    model,
+                    self.model,
                     x1=self.x[i],
                     y1=self.y[i],
                     x2=self.x[i + 1],
                     y2=self.y[i + 1],
                     res=self.res,
                     order=self.order,
-                    layers=layers,
-                    label=label,
+                    layers=self.layers[i],
                     addtomodel=False,
                 )
             )
-        self.model.addelement(self)
+        super().initialize()
 
-    def __repr__(self):
-        return self.name + " with nodes " + str(zip(self.x, self.y, strict=False))
 
-    def initialize(self):
-        for ld in self.ldlist:
-            ld.initialize()
-        # Same order for all elements in string
-        self.ncp = self.nld * self.ldlist[0].ncp
-        self.nparam = self.nld * self.ldlist[0].nparam
-        self.nunknowns = self.nparam
-        self.xld, self.yld = np.empty((self.nld, 2)), np.empty((self.nld, 2))
-        for i, ld in enumerate(self.ldlist):
-            self.xld[i, :] = [ld.x1, ld.x2]
-            self.yld[i, :] = [ld.y1, ld.y2]
-        # Only used for layout when it is a continuous string
-        self.xldlayout = np.hstack((self.xld[:, 0], self.xld[-1, 1]))
-        self.yldlayout = np.hstack((self.yld[:, 0], self.yld[-1, 1]))
-        self.aq = self.model.aq.find_aquifer_data(self.ldlist[0].xc, self.ldlist[0].yc)
-        self.parameters = np.zeros(
-            (self.model.ngvbc, self.nparam, self.model.npval), dtype=complex
+class ImpermeableWallString(LeakyWallString):
+    """Create a string of impermeable wall segements consisting of line-doublets.
+
+    Parameters
+    ----------
+    model : Model object
+        Model to which the element is added
+    xy : array or list
+        list or array of (x,y) pairs of coordinates of end-points of
+        the segements in the string
+    order : int (default is 0)
+        polynomial order of potential jump along line-doublet
+        (head jump if transmissivity is equal on each side of wall)
+    layers : scalar, list or array
+        layer(s) in which element is placed
+        if scalar: element is placed in this layer
+        if list or array: element is placed in all these layers
+    label: str or None
+        label of element
+
+    See Also
+    --------
+    :class:`.LeakyLineDoublet`
+    """
+
+    def __init__(self, model, xy=[(-1, 0), (1, 0)], order=0, layers=0, label=None):
+        super().__init__(
+            model,
+            xy,
+            res=np.inf,
+            order=order,
+            layers=layers,
+            name="ImpermeableWallString",
+            label=label,
         )
-        self.setbc()
-        # As parameters are only stored for the element not the list,
-        # we need to combine the following
-        self.resfac = self.ldlist[0].resfac  # same for all elements in the list
-        self.xc, self.yc = np.zeros(self.ncp), np.zeros(self.ncp)
-        self.xcneg, self.ycneg = np.zeros(self.ncp), np.zeros(self.ncp)
-        self.cosout, self.sinout = np.zeros(self.ncp), np.zeros(self.ncp)
-        for i, ld in enumerate(self.ldlist):
-            self.xc[i * ld.ncp : (i + 1) * ld.ncp] = ld.xc
-            self.yc[i * ld.ncp : (i + 1) * ld.ncp] = ld.yc
-            self.xcneg[i * ld.ncp : (i + 1) * ld.ncp] = ld.xcneg
-            self.ycneg[i * ld.ncp : (i + 1) * ld.ncp] = ld.ycneg
-            self.cosout[i * ld.ncp : (i + 1) * ld.ncp] = ld.cosout
-            self.sinout[i * ld.ncp : (i + 1) * ld.ncp] = ld.sinout
-
-    def potinf(self, x, y, aq=None):
-        """Returns array (nunknowns,nperiods)."""
-        if aq is None:
-            aq = self.model.aq.find_aquifer_data(x, y)
-        rv = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
-        for i, ld in enumerate(self.ldlist):
-            rv[i * ld.nparam : (i + 1) * ld.nparam, :] = ld.potinf(x, y, aq)
-        return rv
-
-    def disvecinf(self, x, y, aq=None):
-        """Returns array (nunknowns,nperiods)."""
-        if aq is None:
-            aq = self.model.aq.find_aquifer_data(x, y)
-        rvx = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
-        rvy = np.zeros((self.nparam, aq.naq, self.model.npval), dtype=complex)
-        for i, ld in enumerate(self.ldlist):
-            qx, qy = ld.disvecinf(x, y, aq)
-            rvx[i * ld.nparam : (i + 1) * ld.nparam, :] = qx
-            rvy[i * ld.nparam : (i + 1) * ld.nparam, :] = qy
-        return rvx, rvy
-
-    def plot(self, ax=None, layer=None):
-        if ax is None:
-            _, ax = plt.subplots()
-            ax.set_aspect("equal", adjustable="datalim")
-        for ld in self.ldlist:
-            ld.plot(ax=ax, layer=layer)
 
 
 class LeakyLineDoublet(LeakyWall):
