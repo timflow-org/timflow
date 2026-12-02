@@ -256,7 +256,7 @@ class ModelXsection:
             raise ValueError(
                 f"Unknown time specifier {t!r}; expected 'final' or a numeric time."
             )
-        return bool(np.isinf(t).all())
+        return bool(np.isinf(t).all()) if len(t) > 0 else False
 
     def head(self, x: float, t: float | np.ndarray | None = None, layers=None):
         """Head at x, t where t can be multiple times.
@@ -591,7 +591,15 @@ class ModelXsection:
             fixed = True
         else:
             fixed = False
-        ts = np.asarray(tsandbc)
+        try:
+            ts = np.asarray(tsandbc)
+        except ValueError as e:
+            raise ValueError(
+                "Could not convert tsandbc to numpy array, check input."
+            ) from e
+        assert (np.diff(ts[:, 0]) > 0).all(), (
+            "Time must be in ascending order. Check tsandbc input."
+        )
         if isinstance(bcsteady, str):
             if bcsteady == "mean":
                 bcsteady = float(np.mean(ts[:, 1]))
@@ -728,15 +736,11 @@ class UnifiedInhom1D:
 
     def __repr__(self):
         """Return a string combining the steady and transient representations."""
-        steady_label = self.steady.__repr__()
-        transient_label = (
-            self.transient.__repr__() if self.transient is not None else "fixed"
-        )
-        if "fixed" in transient_label:
-            transient_label = ""
-        else:
-            transient_label = " + " + transient_label.split(" with ")[-1]
-        return steady_label + transient_label
+        label = repr(self.steady)
+        for series, name in ((self.tsandhstar, "h*"), (self.tsandN, "N")):
+            if series is not None and series != "fixed":
+                label += f" + {name}(t)"
+        return label
 
 
 class UnifiedElement1D:
@@ -788,7 +792,11 @@ class UnifiedElement1D:
 
     def __repr__(self):
         """Return the string representation of the transient element."""
-        return self.transient.__repr__()
+        return (
+            self.transient.__repr__()
+            if self.transient is not None
+            else self.steady.__repr__()
+        )
 
     def plot(self, *args, **kwargs):
         """Plot the element.
@@ -1157,13 +1165,10 @@ class LineSink1D(UnifiedElement1D):
             layers=layers,
             label=label,
         )
-        tsandq = self.tsandbc
-        if isinstance(tsandq, str) and tsandq == "fixed":
-            tsandq = [(0.0, 0.0)]
         self.transient = tft.LineSink1D(
             model.transient,
             xls=xls,
-            tsandq=tsandq,
+            tsandq=self.tsandbc,
             layers=layers,
             label=label,
         )
