@@ -256,7 +256,7 @@ class ModelXsection:
             raise ValueError(
                 f"Unknown time specifier {t!r}; expected 'final' or a numeric time."
             )
-        return bool(np.isinf(t).all()) if len(t) > 0 else False
+        return bool(np.isinf(t).all())
 
     def head(self, x: float, t: float | np.ndarray | None = None, layers=None):
         """Head at x, t where t can be multiple times.
