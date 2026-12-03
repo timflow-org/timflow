@@ -443,8 +443,18 @@ class Calibrate:
         param = Parameter(
             name=pname, initial=initial, pmin=pmin, pmax=pmax, log_scale=log_scale
         )
+        if inhoms is not None:
+            for i in [inhoms] if isinstance(inhoms, str) else list(inhoms):
+                assert any(self._resolve_inhoms(ml, [i]) for ml in models), (
+                    f"inhom {getattr(i, 'name', i)!r} not found; available inhoms: "
+                    f"{sorted({key for ml in models for key in ml.aq.inhomdict})}"
+                )
         for ml in models:
             for iaq in self._resolve_inhoms(ml, inhoms):
+                assert 0 <= from_lay <= to_lay < iaq.naq, (
+                    f"layers={layers} not valid for '{name}': the model has "
+                    f"{iaq.naq} aquifer(s), layers 0 to {iaq.naq - 1}"
+                )
                 arr = self._get_aquifer_parameter_array(ml, iaq, name)
                 slc = slice(from_lay, to_lay + 1)
                 param.add_target(arr, slc, model=ml, inhom=iaq)
@@ -1334,7 +1344,9 @@ class Calibrate:
         - Inhom objects are validated against `model.aq.inhomdict` values.
         - The string "background" or the object `model.aq` can be used to refer
           to the background aquifer.
-        - Invalid identifiers are ignored.
+        - Invalid identifiers are ignored (an inhom object belongs to one model
+          only); `set_aquifer_parameter` checks that each identifier exists in at
+          least one of the models.
         """
         if inhoms is None:
             return [model.aq]
