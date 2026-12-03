@@ -42,11 +42,24 @@ class PolygonInhom(AquiferData):
     tiny = 1e-8
 
     def __init__(
-        self, model, xy, kaq, c, z, npor, ltype, hstar, N, order, ndeg, name=None
+        self,
+        model,
+        xy,
+        kaq,
+        c,
+        z,
+        poraq,
+        porll,
+        ltype,
+        hstar,
+        N,
+        order,
+        ndeg,
+        name=None,
     ):
         # All input variables except model should be numpy arrays
         # That should be checked outside this function):
-        AquiferData.__init__(self, model, kaq, c, z, npor, ltype)
+        AquiferData.__init__(self, model, kaq, c, z, poraq, porll, ltype)
         self.order = order
         self.ndeg = ndeg
         self.hstar = hstar
@@ -172,11 +185,10 @@ class PolygonInhomMaq(PolygonInhom):
         if float, resistance is the same for all leaky layers
         if topboundary='conf': length is number of aquifers - 1
         if topboundary='semi': length is number of aquifers
-    npor : float, array or list
-        porosity of all aquifers and leaky layers from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is 2 * number of aquifers - 1
-        if topboundary='semi': length is 2 * number of aquifers
+    poraq : float, array or list
+        porosity of aquifers and leaky layers
+    porll : float, array or list
+        porosity of leaky layers
     topboundary : string, 'conf' or 'semi' (default is 'conf')
         indicating whether the top is confined ('conf') or
         semi-confined ('semi')
@@ -192,6 +204,9 @@ class PolygonInhomMaq(PolygonInhom):
         integrate normal discharge
     name : string, optional
         name of inhomogeneity
+    npor : float, array or list
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     tiny = 1e-8
@@ -203,13 +218,15 @@ class PolygonInhomMaq(PolygonInhom):
         kaq=1,
         z=None,
         c=None,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         hstar=None,
         N=None,
         order=3,
         ndeg=3,
         name=None,
+        npor=None,
     ):
         if c is None:
             c = []
@@ -219,12 +236,9 @@ class PolygonInhomMaq(PolygonInhom):
             assert topboundary[:4] == "conf", (
                 "Error: infiltration can only be added if topboundary='conf'"
             )
-        (
-            kaq,
-            c,
-            npor,
-            ltype,
-        ) = param_maq(kaq, z, c, npor, topboundary)
+        kaq, c, poraq, porll, ltype = param_maq(
+            kaq, z, c, poraq, porll, topboundary, npor=npor
+        )
         PolygonInhom.__init__(
             self,
             model,
@@ -232,7 +246,8 @@ class PolygonInhomMaq(PolygonInhom):
             kaq,
             c,
             z,
-            npor,
+            poraq,
+            porll,
             ltype,
             hstar,
             N,
@@ -268,12 +283,10 @@ class PolygonInhom3D(PolygonInhom):
         vertical anisotropy ratio vertical k divided by horizontal k
         if float, value is the same for all layers
         length is number of layers
-    npor : float, array or list
-        porosity of all aquifer layers
-        from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is number of layers
-        if topboundary='semi': length is number of layers + 1
+    poraq : float, array or list
+        porosity of aquifers and leaky layers
+    porll : float, array or list
+        porosity of leaky layers
     topboundary : string, 'conf' or 'semi' (default is 'conf')
         indicating whether the top is confined ('conf') or
         semi-confined ('semi')
@@ -291,6 +304,9 @@ class PolygonInhom3D(PolygonInhom):
     ndeg : int
         number of points used between two segments to numerically
         integrate normal discharge
+    npor : float, array or list
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     def __init__(
@@ -300,7 +316,8 @@ class PolygonInhom3D(PolygonInhom):
         kaq=1,
         z=None,
         kzoverkh=1,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         topres=0,
         topthick=0,
@@ -308,6 +325,7 @@ class PolygonInhom3D(PolygonInhom):
         N=None,
         order=3,
         ndeg=3,
+        npor=None,
     ):
         if z is None:
             z = [1, 0]
@@ -315,12 +333,12 @@ class PolygonInhom3D(PolygonInhom):
             assert topboundary[:4] == "conf", (
                 "Error: infiltration can only be added if topboundary='conf'"
             )
-        kaq, kzoverkh, c, npor, ltype = param_3d(
-            kaq, z, kzoverkh, npor, topboundary, topres
+        kaq, kzoverkh, c, poraq, porll, ltype = param_3d(
+            kaq, z, kzoverkh, poraq, porll, topboundary, topres, npor=npor
         )
-        if topboundary == "semi":
+        if topboundary.startswith("sem"):
             z = np.hstack((z[0] + topthick, z))
-        super().__init__(model, xy, kaq, c, z, npor, ltype, hstar, N, order, ndeg)
+        super().__init__(model, xy, kaq, c, z, poraq, porll, ltype, hstar, N, order, ndeg)
         self.kzoverkh = kzoverkh  # add kzoverkh to inhomogeneity object
 
 
@@ -371,15 +389,14 @@ class BuildingPit(AquiferData):
         if topboundary='conf': length is 2 * number of aquifers
         if topboundary='semi': length is 2 * number of aquifers + 1 as top
         of leaky layer on top of systems needs to be specified
+    poraq : float, array or list
+        porosity of aquifers and leaky layers
+    porll : float, array or list
+        porosity of leaky layers
     ltype : list of string
         indicating whether layer is an aquifer ('a') or a leaky layer ('l').
     hstar : float or None (default is None)
         head value above semi-confining top, only read if topboundary='semi'
-    npor : float, array or list
-        porosity of all aquifers and leaky layers from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is 2 * number of aquifers - 1
-        if topboundary='semi': length is 2 * number of aquifers
     order : int
         polynomial order of flux along each segment
     ndeg : int
@@ -387,6 +404,9 @@ class BuildingPit(AquiferData):
         integrate normal discharge
     layers: list or np.array
         layers in which impermeable wall is present.
+    npor : float, array or list
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     tiny = 1e-8
@@ -398,16 +418,17 @@ class BuildingPit(AquiferData):
         kaq,
         c,
         z,
+        poraq,
+        porll,
         ltype,
         hstar=None,
-        npor=0.3,
         order=3,
         ndeg=3,
         layers=None,
     ):
         if layers is None:
             layers = [0]
-        AquiferData.__init__(self, model, kaq, c, z, npor, ltype)
+        AquiferData.__init__(self, model, kaq, c, z, poraq, porll, ltype)
         self.order = order
         self.ndeg = ndeg
 
@@ -580,11 +601,10 @@ class BuildingPitMaq(BuildingPit):
         option is generally more applicable.
     hstar : float or None (default is None)
         head value above semi-confining top, only read if topboundary='semi'
-    npor : float, array or list
-        porosity of all aquifers and leaky layers from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is 2 * number of aquifers - 1
-        if topboundary='semi': length is 2 * number of aquifers
+    poraq : float, array or list
+        porosity of aquifers and leaky layers
+    porll : float, array or list
+        porosity of leaky layers
     order : int
         polynomial order of flux along each segment
     ndeg : int
@@ -592,6 +612,9 @@ class BuildingPitMaq(BuildingPit):
         integrate normal discharge
     layers: list or np.array
         layers in which impermeable wall is present.
+    npor : float, array or list
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     def __init__(
@@ -603,10 +626,12 @@ class BuildingPitMaq(BuildingPit):
         z=None,
         topboundary="conf",
         hstar=None,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         order=3,
         ndeg=3,
         layers=None,
+        npor=None,
     ):
         if layers is None:
             layers = [0]
@@ -614,7 +639,9 @@ class BuildingPitMaq(BuildingPit):
             z = [1, 0]
         if c is None:
             c = []
-        (kaq, c, npor, ltype) = param_maq(kaq, z, c, npor, topboundary)
+        (kaq, c, poraq, porll, ltype) = param_maq(
+            kaq, z, c, poraq, porll, topboundary, npor=npor
+        )
         super().__init__(
             model=model,
             xy=xy,
@@ -623,7 +650,8 @@ class BuildingPitMaq(BuildingPit):
             z=z,
             ltype=ltype,
             hstar=hstar,
-            npor=npor,
+            poraq=poraq,
+            porll=porll,
             order=order,
             ndeg=ndeg,
             layers=layers,
@@ -650,10 +678,12 @@ class BuildingPit3D(BuildingPit):
         topres=0,
         topthick=0,
         hstar=None,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         order=3,
         ndeg=3,
         layers=None,
+        npor=None,
     ):
         """Initialize BuildingPit3D element.
 
@@ -688,11 +718,10 @@ class BuildingPit3D(BuildingPit):
             thickness of top semi-confining layer (read if topboundary='semi')
         hstar : float or None (default is None)
             head value above semi-confining top, only read if topboundary='semi'
-        npor : float, array or list
-            porosity of all aquifers and leaky layers from the top down
-            if float, porosity is the same for all layers
-            if topboundary='conf': length is 2 * number of aquifers - 1
-            if topboundary='semi': length is 2 * number of aquifers
+        poraq : float, array or list
+            porosity of aquifers
+        porll : float, array or list
+            porosity of leaky layers
         order : int
             polynomial order of flux along each segment
         ndeg : int
@@ -700,15 +729,18 @@ class BuildingPit3D(BuildingPit):
             integrate normal discharge
         layers: list or np.array
             layers in which impermeable wall is present.
+        npor : float, array or list
+            deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+            provided.
         """
         if layers is None:
             layers = [0]
         if z is None:
             z = [1, 0]
-        kaq, kzoverkh, c, npor, ltype = param_3d(
-            kaq, z, kzoverkh, npor, topboundary, topres
+        kaq, kzoverkh, c, poraq, porll, ltype = param_3d(
+            kaq, z, kzoverkh, poraq, porll, topboundary, topres, npor=npor
         )
-        if topboundary == "semi":
+        if topboundary.startswith("sem"):
             z = np.hstack((z[0] + topthick, z))
         super().__init__(
             model=model,
@@ -716,9 +748,10 @@ class BuildingPit3D(BuildingPit):
             kaq=kaq,
             c=c,
             z=z,
+            poraq=poraq,
+            porll=porll,
             ltype=ltype,
             hstar=hstar,
-            npor=npor,
             order=order,
             ndeg=ndeg,
             layers=layers,
@@ -752,11 +785,10 @@ class LeakyBuildingPit(BuildingPit):
         if topboundary='conf': length is 2 * number of aquifers
         if topboundary='semi': length is 2 * number of aquifers + 1 as top
         of leaky layer on top of systems needs to be specified
-    npor : float, array or list
-        porosity of all aquifers and leaky layers from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is 2 * number of aquifers - 1
-        if topboundary='semi': length is 2 * number of aquifers
+    poraq : float, array or list
+        porosity of aquifers
+    porll : float, array or list
+        porosity of leaky layers
     ltype : list of string
         indicating whether layer is an aquifer ('a') or a leaky layer ('l').
     hstar : float or None (default is None)
@@ -772,6 +804,9 @@ class LeakyBuildingPit(BuildingPit):
         resistance of leaky wall, if passed as an array must be either
         shape (n_segments,) or (n_layers, n_segments). Default is np.inf,
         which simulates an impermeable wall.
+    npor : float, array or list
+        deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     def __init__(
@@ -779,9 +814,10 @@ class LeakyBuildingPit(BuildingPit):
         model,
         xy,
         kaq,
-        z,
         c,
-        npor,
+        z,
+        poraq,
+        porll,
         ltype,
         hstar=None,
         order=3,
@@ -798,9 +834,10 @@ class LeakyBuildingPit(BuildingPit):
             kaq=kaq,
             c=c,
             z=z,
+            poraq=poraq,
+            porll=porll,
             ltype=ltype,
             hstar=hstar,
-            npor=npor,
             order=order,
             ndeg=ndeg,
             layers=layers,
@@ -953,11 +990,10 @@ class LeakyBuildingPitMaq(LeakyBuildingPit):
         option is generally more applicable.
     hstar : float or None (default is None)
         head value above semi-confining top, only read if topboundary='semi'
-    npor : float, array or list
-        porosity of all aquifers and leaky layers from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is 2 * number of aquifers - 1
-        if topboundary='semi': length is 2 * number of aquifers
+    poraq : float, array or list
+        porosity of aquifers
+    porll : float, array or list
+        porosity of leaky layers
     order : int
         polynomial order of flux along each segment
     ndeg : int
@@ -969,6 +1005,9 @@ class LeakyBuildingPitMaq(LeakyBuildingPit):
         resistance of leaky wall, if passed as an array must be either
         shape (n_segments,) or (n_segments, n_layers). Default is np.inf,
         which simulates an impermeable wall.
+    npor : float, array or list
+        deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     def __init__(
@@ -978,13 +1017,15 @@ class LeakyBuildingPitMaq(LeakyBuildingPit):
         kaq=1.0,
         z=None,
         c=None,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         hstar=None,
         order=3,
         ndeg=3,
         layers=None,
         res=np.inf,
+        npor=None,
     ):
         if layers is None:
             layers = [0]
@@ -992,14 +1033,17 @@ class LeakyBuildingPitMaq(LeakyBuildingPit):
             c = []
         if z is None:
             z = [1, 0]
-        (kaq, c, npor, ltype) = param_maq(kaq, z, c, npor, topboundary)
+        (kaq, c, poraq, porll, ltype) = param_maq(
+            kaq, z, c, poraq, porll, topboundary, npor=npor
+        )
         super().__init__(
             model=model,
             xy=xy,
             kaq=kaq,
             z=z,
             c=c,
-            npor=npor,
+            poraq=poraq,
+            porll=porll,
             ltype=ltype,
             hstar=hstar,
             order=order,
@@ -1043,11 +1087,10 @@ class LeakyBuildingPit3D(LeakyBuildingPit):
         thickness of top semi-confining layer (read if topboundary='semi')
     hstar : float or None (default is None)
         head value above semi-confining top, only read if topboundary='semi'
-    npor : float, array or list
-        porosity of all aquifers and leaky layers from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is 2 * number of aquifers - 1
-        if topboundary='semi': length is 2 * number of aquifers
+    poraq : float, array or list
+        porosity of aquifers
+    porll : float, array or list
+        porosity of leaky layers
     order : int
         polynomial order of flux along each segment
     ndeg : int
@@ -1059,6 +1102,9 @@ class LeakyBuildingPit3D(LeakyBuildingPit):
         resistance of leaky wall, if passed as an array must be either
         shape (n_segments,) or (n_segments, n_layers). Default is np.inf,
         which simulates an impermeable wall.
+    npor : float, array or list
+        deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
     """
 
     def __init__(
@@ -1068,7 +1114,8 @@ class LeakyBuildingPit3D(LeakyBuildingPit):
         kaq=1.0,
         z=None,
         kzoverkh=1.0,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         topres=0.0,
         topthick=0.0,
@@ -1077,15 +1124,16 @@ class LeakyBuildingPit3D(LeakyBuildingPit):
         ndeg=3,
         layers=None,
         res=np.inf,
+        npor=None,
     ):
         if layers is None:
             layers = [0]
         if z is None:
             z = [1, 0]
-        kaq, kzoverkh, c, npor, ltype = param_3d(
-            kaq, z, kzoverkh, npor, topboundary, topres
+        kaq, kzoverkh, c, poraq, porll, ltype = param_3d(
+            kaq, z, kzoverkh, poraq, porll, topboundary, topres, npor=npor
         )
-        if topboundary == "semi":
+        if topboundary.startswith("sem"):
             z = np.hstack((z[0] + topthick, z))
         super().__init__(
             model=model,
@@ -1093,7 +1141,8 @@ class LeakyBuildingPit3D(LeakyBuildingPit):
             kaq=kaq,
             z=z,
             c=c,
-            npor=npor,
+            poraq=poraq,
+            porll=porll,
             ltype=ltype,
             hstar=hstar,
             order=order,
