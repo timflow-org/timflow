@@ -32,8 +32,8 @@ def parse_layers_for_string_element(
     Raises
     ------
     ValueError
-        If a layer list or row is empty, or a nested list has the wrong number
-        of rows.
+        If a layer list or row is empty, or a nested list or two-dimensional
+        array has the wrong number of rows.
     """
     # Integer: broadcast one layer to every child.
     if isinstance(layers, (int, np.integer)):
@@ -43,17 +43,19 @@ def parse_layers_for_string_element(
         if not layers:
             raise ValueError("layers must not be empty")
         if isinstance(layers[0], (list, tuple, np.ndarray)):
+            # Nested per-child layer sets.
             if len(layers) != nelem:
                 raise ValueError(f"layers must have {nelem} rows, got {len(layers)}")
             if any(len(row) == 0 for row in layers):
                 raise ValueError("layer rows must not be empty")
-        # Try rectangular per-child rows; ragged rows remain unchanged.
-        try:
-            nlayers = max(len(layers[i]) for i in range(nelem))
-            layers = np.array(layers) * np.ones((nelem, nlayers), dtype=int)
-        except ValueError:  # list/tuple of different size lists/tuples
-            pass
-        except TypeError:  # list/tuple of int
+            # Try rectangular per-child rows; ragged rows remain unchanged.
+            try:
+                nlayers = max(len(row) for row in layers)
+                layers = np.array(layers) * np.ones((nelem, nlayers), dtype=int)
+            except ValueError:  # rows of different sizes
+                pass
+        else:
+            # Flat layer set: broadcast to every child.
             layers = np.atleast_1d(layers) * np.ones((nelem, 1), dtype=int)
     # Array: broadcast one-dimensional input or use per-child rows.
     elif isinstance(layers, np.ndarray):
@@ -62,7 +64,8 @@ def parse_layers_for_string_element(
         if layers.ndim == 1:
             layers = layers * np.ones((nelem, layers.shape[0]), dtype=int)
         else:
-            assert layers.shape[0] == nelem, (
-                "layers array must be shape (nelements, nlayers)"
-            )
+            if layers.shape[0] != nelem:
+                raise ValueError(
+                    f"layers array must have {nelem} rows, got shape {layers.shape}"
+                )
     return layers

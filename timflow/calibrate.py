@@ -564,9 +564,10 @@ class Calibrate:
             pump_well = timflow.steady.Well(...)
             cal.add_steady_head_in_well("well1", well_element=pump_well, h=0.8)
         """
-        assert isinstance(well_element, SteadyWellElement), (
-            f"well_element must be a steady well element, got {type(well_element)}"
-        )
+        if not isinstance(well_element, SteadyWellElement):
+            raise TypeError(
+                f"well_element must be a steady well element, got {type(well_element)}"
+            )
         if self.steady_model is None:
             raise ValueError(
                 "Steady model must be provided to add steady head observations."
@@ -737,9 +738,10 @@ class Calibrate:
             pump_well = timflow.transient.Well(...)
             cal.add_head_time_series_in_well("well1", well_element=pump_well, t=t, h=h)
         """
-        assert isinstance(well_element, TransientWellElement), (
-            f"well_element must be a transient well element, got {type(well_element)}"
-        )
+        if not isinstance(well_element, TransientWellElement):
+            raise TypeError(
+                f"well_element must be a transient well element, got {type(well_element)}"
+            )
         if self.transient_model is None:
             raise ValueError("Transient model must be provided to add head time series.")
         obs = HeadSeriesInWell(

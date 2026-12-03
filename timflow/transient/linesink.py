@@ -443,7 +443,8 @@ class LineSinkStringBase(Element):
         array (length ntimes)
             Head inside the line-sink string
         """
-        return self.lslist[0].headinside(t, derivative=derivative)
+        # return single value (heads are always equal in all linesinks and layers?)
+        return self.lslist[0].headinside(t, derivative=derivative)[0]
 
     def plot(self, ax=None, layer=None):
         if ax is None:
@@ -466,6 +467,14 @@ class LineSinkStringBase(Element):
         ):
             np.add.at(rv, ls.layers, q)
         return rv
+
+    def discharge_list(self, t, derivative=0):
+        warnings.warn(
+            "discharge_list is deprecated, use discharge_per_linesink instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.discharge_per_linesink(t, derivative=derivative)
 
     def discharge_per_linesink(self, t, derivative=0):
         """The discharge of each line-sink in the string.
