@@ -451,11 +451,11 @@ class Calibrate:
                 )
         for ml in models:
             for iaq in self._resolve_inhoms(ml, inhoms):
-                arr = self._get_aquifer_parameter_array(ml, iaq, name)
-                assert 0 <= from_lay <= to_lay < len(arr), (
-                    f"layers={layers} not valid for '{name}': "
-                    f"valid layers are 0 to {len(arr) - 1}"
+                assert 0 <= from_lay <= to_lay < iaq.naq, (
+                    f"layers={layers} not valid for '{name}': the model has "
+                    f"{iaq.naq} aquifer(s), layers 0 to {iaq.naq - 1}"
                 )
+                arr = self._get_aquifer_parameter_array(ml, iaq, name)
                 slc = slice(from_lay, to_lay + 1)
                 param.add_target(arr, slc, model=ml, inhom=iaq)
 
