@@ -817,7 +817,7 @@ class LeakyBuildingPit(BuildingPit):
             # make 2D so indexing resistance works for all cases
             self.res = np.atleast_2d(res)
         elif len(res) == len(self.layers):
-            self.res = res
+            self.res = np.asarray(res)
         else:
             raise ValueError(
                 "Resistance `res` must be float or array of size "
