@@ -427,7 +427,7 @@ class Model:
                 rv[iz] = haq[lay]
             elif ltype == "l":
                 if aq.topboundary == "sem":
-                    if aq.tsandhstar is not None:
+                    if hasattr(aq, "tsandhstar") and aq.tsandhstar is not None:
                         h0 = 1 / self.p  # hard coded as 1 / p
                     else:
                         h0 = 0
