@@ -444,13 +444,14 @@ class Model:
                         * np.sinh(aq.alpha[lay] * (ztop - z[iz]))
                     ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])
                 else:  # aq.topboundary == "lea"
-                    if lay == 0 and aq.topboundary == "lea":
+                    if lay == 0:
                         eta = (
                             headbar[:, lay]
                             * np.cosh(aq.alpha[lay] * (aq.z[lay] - z[iz]))
                             / np.cosh(aq.alpha[lay] * aq.Hll[lay])
                         )
                     else:
+                        ztop = aq.zaqbot[lay - 1]
                         eta = (
                             headbar[:, lay - 1]
                             * np.sinh(aq.alpha[lay] * (z[iz] - aq.zaqtop[lay]))
