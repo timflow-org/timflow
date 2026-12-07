@@ -425,10 +425,10 @@ class Model:
             lay, ltype, _ = aq.findlayer(z[iz])
             if ltype == "a":
                 rv[iz] = haq[lay]
-            elif ltype == "l": 
+            elif ltype == "l":
                 if aq.topboundary == "sem":
                     if aq.tsandhstar is not None:
-                        h0 = 1 / self.p # hard coded as 1 / p
+                        h0 = 1 / self.p  # hard coded as 1 / p
                     else:
                         h0 = 0
                     if lay == 0:
@@ -442,18 +442,20 @@ class Model:
                         * np.sinh(aq.alpha[lay] * (z[iz] - aq.zaqtop[lay]))
                         + (headbar[:, lay] - aq.leffll[lay] * h0)
                         * np.sinh(aq.alpha[lay] * (ztop - z[iz]))
-                        ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])
-                else: # aq.topboundary == "lea"
+                    ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])
+                else:  # aq.topboundary == "lea"
                     if lay == 0 and aq.topboundary == "lea":
                         eta = (
-                                headbar[:, lay]
-                                * np.cosh(aq.alpha[lay] * (aq.z[lay] - z[iz]))
-                                / np.cosh(aq.alpha[lay] * aq.Hll[lay])
-                            )
+                            headbar[:, lay]
+                            * np.cosh(aq.alpha[lay] * (aq.z[lay] - z[iz]))
+                            / np.cosh(aq.alpha[lay] * aq.Hll[lay])
+                        )
                     else:
-                        eta = (headbar[:, lay - 1] * np.sinh(aq.alpha[lay] * (z[iz] - aq.zaqtop[lay])) + 
-                               headbar[:, lay] * np.sinh(aq.alpha[lay] * (ztop - z[iz]))
-                              ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])                        
+                        eta = (
+                            headbar[:, lay - 1]
+                            * np.sinh(aq.alpha[lay] * (z[iz] - aq.zaqtop[lay]))
+                            + headbar[:, lay] * np.sinh(aq.alpha[lay] * (ztop - z[iz]))
+                        ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])
 
                 eta = eta[:, np.newaxis, :]
                 if returneta:
@@ -469,8 +471,8 @@ class Model:
                     self.ebc,
                     1,
                 )
-#        if aq.topboundary[:3] == "sem":
-#            rv += aq.headsemitoplayer(x, y, z, t)
+        #        if aq.topboundary[:3] == "sem":
+        #            rv += aq.headsemitoplayer(x, y, z, t)
         return rv
 
     def velocompold(self, x, y, z, t, aq=None, layer_ltype=[0, 0]):
