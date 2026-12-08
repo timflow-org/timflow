@@ -304,7 +304,7 @@ class River(LineSinkBase, HeadEquation):
 
     See Also
     --------
-    :class:`.RiverString`
+    :class:`~timflow.transient.linesink.RiverString`
     """
 
     def __init__(
@@ -547,7 +547,7 @@ class RiverString(LineSinkStringBase, HeadEquation):
 
     See Also
     --------
-    :class:`.River`
+    :class:`~timflow.transient.linesink.River`
     """
 
     def __init__(
@@ -1137,11 +1137,11 @@ class RiverHo(LineSinkHoBase, HeadEquationNores):
 
 
 class HeadLineSink(River):
-    """Deprecated alias for :class:`.River`.
+    """Deprecated alias for :class:`~timflow.transient.linesink.River`.
 
     .. deprecated::
-        Use :class:`.River` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.transient.linesink.River` instead. This alias will be
+        removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -1154,11 +1154,11 @@ class HeadLineSink(River):
 
 
 class HeadLineSinkString(RiverString):
-    """Deprecated alias for :class:`.RiverString`.
+    """Deprecated alias for :class:`~timflow.transient.linesink.RiverString`.
 
     .. deprecated::
-        Use :class:`.RiverString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.transient.linesink.RiverString` instead. This alias
+        will be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -1188,11 +1188,11 @@ class HeadLineSinkHo(RiverHo):
 
 
 class LineSinkDitchString(DitchString):
-    """Deprecated alias for :class:`.DitchString`.
+    """Deprecated alias for :class:`~timflow.transient.linesink.DitchString`.
 
     .. deprecated::
-        Use :class:`.DitchString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.transient.linesink.DitchString` instead. This alias
+        will be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):

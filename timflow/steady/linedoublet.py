@@ -284,7 +284,7 @@ class LeakyWall(LineDoubletHoBase, LeakyWallEquation):
 
     See Also
     --------
-    :class:`.LeakyWallString`
+    :class:`~timflow.steady.linedoublet.LeakyWallString`
     """
 
     def __init__(
@@ -497,7 +497,7 @@ class LeakyWallString(LineDoubletStringBase, LeakyWallEquation):
 
     See Also
     --------
-    :class:`.LeakyWall`
+    :class:`~timflow.steady.linedoublet.LeakyWall`
     """
 
     def __init__(self, model, xy=None, res=np.inf, layers=0, order=0, label=None):
@@ -560,11 +560,11 @@ class ImpLineDoubletString(ImpermeableWallString):
 
 
 class LeakyLineDoublet(LeakyWall):
-    """Deprecated alias for :class:`.LeakyWall`.
+    """Deprecated alias for :class:`~timflow.steady.linedoublet.LeakyWall`.
 
     .. deprecated::
-        Use :class:`.LeakyWall` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linedoublet.LeakyWall` instead. This alias will
+        be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -577,11 +577,11 @@ class LeakyLineDoublet(LeakyWall):
 
 
 class LeakyLineDoubletString(LeakyWallString):
-    """Deprecated alias for :class:`.LeakyWallString`.
+    """Deprecated alias for :class:`~timflow.steady.linedoublet.LeakyWallString`.
 
     .. deprecated::
-        Use :class:`.LeakyWallString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linedoublet.LeakyWallString` instead. This alias
+        will be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
