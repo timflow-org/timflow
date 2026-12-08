@@ -76,7 +76,7 @@ autoapi_dirs = ["../timflow/steady", "../timflow/transient", "../timflow/bessel"
 autoapi_root = "api"
 autoapi_options = [
     "show-module-summary",
-    "inherited-members",
+    # "inherited-members",
     "show-inheritance",
 ]
 autoapi_own_page_level = "class"
