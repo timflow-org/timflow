@@ -1009,20 +1009,24 @@ class ModelMaq(Model):
     z : array or list
         Elevation of tops and bottoms of the aquifers from the top down.
         Leaky layers may have zero thickness.
-           * if topboundary='conf': length is 2 * number of aquifers
-           * if topboundary='semi': length is 2 * number of aquifers + 1
-             as top of leaky layer on top of systems needs to be specified
+
+        * if topboundary='conf': length is 2 * number of aquifers
+        * if topboundary='semi': length is 2 * number of aquifers + 1
+          as top of leaky layer on top of systems needs to be specified
     c : float, array or list
         Resistance of leaky layers from the top down.
+
            * if float, resistance is the same for all leaky layers
            * if topboundary='conf': length is number of aquifers - 1
            * if topboundary='semi': length is number of aquifers
     poraq : float, array or list
         Porosity of all aquifers from the top down.
+
            * if float, porosity is the same for all aquifers
            * length is number of aquifers
     porll : float, array or list
         Porosity of all leaky layers from the top down.
+
            * if float, porosity is the same for all leaky layers
            * if topboundary='conf': length is number of aquifers - 1
            * if topboundary='semi': length is number of aquifers

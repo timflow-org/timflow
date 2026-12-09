@@ -93,7 +93,16 @@ class PlotBase:
         if layers is not None and isinstance(layers, int):
             layers = [layers]
         for e in self._ml.elementlist:
-            if layers is None or np.isin(e.layers, layers).any():
+            if layers is None:
+                e.plot(ax=ax, layer=layers)
+            elif (
+                isinstance(e.layers, (list, tuple))
+                and e.layers
+                and isinstance(e.layers[0], (list, tuple, np.ndarray))
+            ):
+                if any(np.isin(child_layers, layers).any() for child_layers in e.layers):
+                    e.plot(ax=ax, layer=layers)
+            elif np.isin(e.layers, layers).any():
                 e.plot(ax=ax, layer=layers)
         if win is not None:
             ax.axis(win)
