@@ -1613,6 +1613,9 @@ class Calibrate:
         obs_kwargs: dict | None = None,
         model_kwargs: dict | None = None,
         sharey: bool = False,
+        units: dict | None = None,
+        names: list[str] | None = None,
+        sort: bool = True,
     ) -> tuple[plt.Figure, np.ndarray]:
         """Plot modeled vs observed transient head time series.
 
@@ -1641,6 +1644,17 @@ class Calibrate:
         sharey : bool, optional
             If ``True``, all subplots share the same y-axis limits.
             Default is ``False``.
+        units : dict, optional
+            Optional units to append to the axis labels and, for
+            cross-section models, the per-subplot ``x`` value in the title,
+            e.g. ``{"head": "m", "time": "days", "x": "m"}``.
+        names : list of str, optional
+            List of observation names to plot. If ``None`` (default), all
+            transient observations are plotted.
+        sort : bool, optional
+            If ``True``, subplots are sorted by ``(x, layer)`` for cross-section
+            models, or by observation name for other model types. If ``False``,
+            subplots are plotted in the order they were added or specified in ``names``.
 
         Returns
         -------
@@ -1649,21 +1663,55 @@ class Calibrate:
             One Axes per transient observation.
         """
         # Collect transient observations in insertion order
-        transient_items = [
-            (name, obs)
-            for name, obs in self.observations_dict.items()
-            if obs.model_key == "transient"
-        ]
-        transient_well_items = [
-            (name, obs)
-            for name, obs in self.observations_in_well_dict.items()
-            if obs.model_key == "transient"
-        ]
-        all_items = transient_items + transient_well_items
+        if names is None:
+            transient_items = [
+                (name, obs)
+                for name, obs in self.observations_dict.items()
+                if obs.model_key == "transient"
+            ]
+            transient_well_items = [
+                (name, obs)
+                for name, obs in self.observations_in_well_dict.items()
+                if obs.model_key == "transient"
+            ]
+            all_items = transient_items + transient_well_items
+        else:
+            all_items = []
+            for name in names:
+                if name in self.observations_dict:
+                    obs = self.observations_dict[name]
+                    if obs.model_key == "transient":
+                        all_items.append((name, obs))
+                elif name in self.observations_in_well_dict:
+                    obs = self.observations_in_well_dict[name]
+                    if obs.model_key == "transient":
+                        all_items.append((name, obs))
+                else:
+                    raise ValueError(f"Observation '{name}' not found.")
         n_obs = len(all_items)
 
         if n_obs == 0:
             raise ValueError("No transient observations to plot.")
+
+        # Cross-section models have a meaningful x-coordinate to sort/title
+        # on; for other model types (e.g. areal models) fall back to the
+        # observation name instead.
+        if sort:
+            _model_for_type = (
+                self.transient_model
+                if self.transient_model is not None
+                else self.steady_model
+            )
+            is_xsection = type(_model_for_type).__name__ == "ModelXsection"
+            if is_xsection:
+                all_items = sorted(all_items, key=lambda item: (item[1].x, item[1].layer))
+            else:
+                all_items = sorted(all_items, key=lambda item: item[0])
+
+        units = units or {}
+        head_unit = f" [{units['head']}]" if "head" in units else ""
+        time_unit = f" [{units['time']}]" if "time" in units else ""
+        x_unit = f" {units['x']}" if "x" in units else ""
 
         # Default styling
         obs_kw: dict = {"color": "k", "marker": ".", "linestyle": "none"}
@@ -1682,7 +1730,7 @@ class Calibrate:
 
         # Create subplots
         fig, ax_array = plt.subplots(
-            n_obs, 1, sharex=True, sharey=sharey, figsize=figsize
+            n_obs, 1, sharex=True, sharey=sharey, figsize=figsize, layout="constrained"
         )
         axes = np.atleast_1d(ax_array)
 
@@ -1758,10 +1806,20 @@ class Calibrate:
             model_kw["color"] = model_kw.get("color", f"C{i}")
             ax.plot(t_plot[mask], h_obs_plot[mask], label=obs_label, **obs_kw)
             ax.plot(t_plot[mask], h_mod[mask], **{**model_kw, "label": model_label})
-            ax.set_ylabel("head")
+
+            if is_xsection:
+                ax.set_title(
+                    f"x: {obs.x:.1f}{x_unit}, layer: {obs.layer}",
+                    loc="right",
+                    fontsize="medium",
+                )
+            else:
+                ax.set_title(f"layer: {obs.layer}", loc="right", fontsize="medium")
+            ax.set_ylabel(f"head{head_unit}")
             ax.grid(True)
-            ax.legend(loc=(0, 1), frameon=False, ncol=3)
+            ax.legend(loc=(0, 1), frameon=False, ncol=2, fontsize="medium")
+            ax.set_xlim(left=t_plot[mask][0], right=t_plot[mask][-1])
             i += 1
-        axes[-1].set_xlabel("time")
-        fig.tight_layout()
+        axes[-1].set_xlabel(f"time{time_unit}")
+        fig.align_ylabels(axes)
         return fig, axes
