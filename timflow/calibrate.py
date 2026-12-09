@@ -452,6 +452,11 @@ class Calibrate:
         )
         for ml in models:
             for iaq in self._resolve_inhoms(ml, inhoms):
+                if not (0 <= from_lay <= to_lay < iaq.naq):
+                    raise ValueError(
+                        f"layers={layers} not valid for '{name}': the model has "
+                        f"{iaq.naq} aquifer(s)"
+                    )
                 arr = self._get_aquifer_parameter_array(ml, iaq, name)
                 slc = slice(from_lay, to_lay + 1)
                 param.add_target(arr, slc, model=ml, inhom=iaq)
@@ -1349,7 +1354,8 @@ class Calibrate:
         - Inhom objects are validated against `model.aq.inhomdict` values.
         - The string "background" or the object `model.aq` can be used to refer
           to the background aquifer.
-        - Invalid identifiers are ignored.
+        - Raises `ValueError` if any inhom is not recognized (i.e. not present in the
+          model)
         """
         if inhoms is None:
             return [model.aq]
@@ -1366,11 +1372,21 @@ class Calibrate:
                     resolved.append(model.aq)
                 elif i in model.aq.inhomdict:
                     resolved.append(model.aq.inhomdict[i])
+                else:
+                    raise ValueError(
+                        f"Inhomogeneity name '{i}' is not registered in model "
+                        f"{model.name}"
+                    )
             else:  # inhom object
                 if i is model.aq:
                     resolved.append(i)
                 elif i in model.aq.inhomdict.values():
                     resolved.append(i)
+                else:
+                    raise ValueError(
+                        f"Inhomogeneity object `{i}` is not registered in model "
+                        f"{model.name}"
+                    )
         return resolved
 
     @staticmethod
