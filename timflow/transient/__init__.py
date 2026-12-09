@@ -11,6 +11,7 @@ from timflow.transient.circareasink import CircAreaSink
 from timflow.transient.fit import Calibrate
 from timflow.transient.inhom1d import Xsection3D, XsectionMaq
 from timflow.transient.linedoublet import (
+    ImpermeableWallString,
     LeakyLineDoublet,  # deprecated
     LeakyLineDoubletString,  # deprecated
     LeakyWall,

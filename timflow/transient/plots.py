@@ -210,7 +210,7 @@ class PlotTransient(PlotBase):
             layers for which grid is returned
         levels : integer or array (default 20)
             levels that are contoured
-        layout : boolean (default True_)
+        layout : boolean (default True)
             plot layout of elements
         labels : boolean (default True)
             print labels along contours

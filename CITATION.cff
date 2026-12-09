@@ -4,10 +4,49 @@ authors:
   - family-names: "Bakker"
     given-names: "Mark"
     orcid: "https://orcid.org/0000-0002-5629-2861"
+  - family-names: "Brakenhoff"
+    given-names: "Davíd"
+    orcid: "https://orcid.org/0000-0002-2993-2202"
 title: "timflow"
 url: "https://github.com/timflow-org/timflow"
 
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Bakker"
+      given-names: "Mark"
+      orcid: "https://orcid.org/0000-0002-5629-2861"
+    - family-names: "Brakenhoff"
+      given-names: "Davíd"
+      orcid: "https://orcid.org/0000-0002-2993-2202"
+  title: "Timflow: Multi-Layer Analytic Element Modeling in Continuous Space and Time"
+  journal: "Groundwater"
+  volume: 64
+  number: 6
+  start: 717
+  end: 720
+  doi: "10.1111/gwat.70109"
+  url: "https://ngwa.onlinelibrary.wiley.com/doi/abs/10.1111/gwat.70109"
+  year: 2026
+
 references:
+  - type: article
+    authors:
+      - family-names: "Bakker"
+        given-names: "Mark"
+        orcid: "https://orcid.org/0000-0002-5629-2861"
+      - family-names: "Brakenhoff"
+        given-names: "Davíd"
+        orcid: "https://orcid.org/0000-0002-2993-2202"
+    title: "Timflow: Multi-Layer Analytic Element Modeling in Continuous Space and Time"
+    journal: "Groundwater"
+    volume: 64
+    number: 6
+    start: 717
+    end: 720
+    doi: "10.1111/gwat.70109"
+    url: "https://ngwa.onlinelibrary.wiley.com/doi/abs/10.1111/gwat.70109"
+    year: 2026
   - type: article
     authors:
       - family-names: "Bakker"
@@ -28,10 +67,35 @@ references:
       - family-names: "Bakker"
         given-names: "Mark"
         orcid: "https://orcid.org/0000-0002-5629-2861"
+    title: "An analytic element approach for modeling polygonal inhomogeneities in multi-aquifer systems"
+    journal: "Advances in Water Resources"
+    volume: 29
+    start: 1546
+    end: 1555
+    doi: "10.1016/j.advwatres.2005.11.005"
+    year: 2006
+  - type: article
+    authors:
+      - family-names: "Bakker"
+        given-names: "Mark"
+        orcid: "https://orcid.org/0000-0002-5629-2861"
     doi: "10.1007/s10040-013-0975-2"
     journal: "Hydrogeology Journal"
     title: "Semi-analytic modeling of transient multi-layer flow with TTim"
     volume: 21
     start: 935
     end: 943
+    year: 2013
+  - type: chapter
+    authors:
+      - family-names: "Bakker"
+        given-names: "Mark"
+        orcid: "https://orcid.org/0000-0002-5629-2861"
+    title: "Analytic Modeling of Transient Multilayer Flow"
+    collection-title: "Advances in Hydrogeology"
+    publisher: "Springer"
+    start: 95
+    end: 114
+    doi: "10.1007/978-1-4614-6479-2_5"
+    url: "https://doi.org/10.1007/978-1-4614-6479-2_5"
     year: 2013

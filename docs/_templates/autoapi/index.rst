@@ -20,7 +20,9 @@ Submodules
 .. toctree::
    :hidden:
 
-   {% for page in pages|selectattr("is_top_level_object") %}
+   {% for page in pages|rejectattr("is_top_level_object")|sort(attribute='id') %}
+   {% if page.id.count('.') == 1 %}
    {{ page.include_path }}
+   {% endif %}
    {% endfor %}
 
