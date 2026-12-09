@@ -34,8 +34,12 @@ def get_notebooks():
 clear_output = ClearOutputPreprocessor()
 
 # By default nbconvert keeps `metadata.language_info.name`. Use an empty preserve
-# mask so kernel/language metadata is stripped from notebook files.
-clear_metadata = ClearMetadataPreprocessor(preserve_nb_metadata_mask=set())
+# mask so kernel/language metadata is stripped from notebook files. Cell-level
+# `tags` are preserved so papermill `parameters` tags survive for CI.
+clear_metadata = ClearMetadataPreprocessor(
+    preserve_nb_metadata_mask=set(),
+    preserve_cell_metadata_mask={"tags"},
+)
 
 for notebook in get_notebooks():
     print("Clearing notebook:", notebook)

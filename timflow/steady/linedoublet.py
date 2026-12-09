@@ -17,6 +17,7 @@ from timflow.steady.base_io import store_input
 from timflow.steady.controlpoints import controlpoints
 from timflow.steady.element import Element
 from timflow.steady.equation import DisvecEquation, LeakyWallEquation
+from timflow.utils import parse_layers_for_string_element
 
 __all__ = [
     "ImpermeableWall",
@@ -182,7 +183,7 @@ class LineDoubletHoBase(Element):
         if ax is None:
             _, ax = plt.subplots()
             ax.set_aspect("equal", adjustable="datalim")
-        if (layer is None) or (layer in self.layers):
+        if layer is None or np.isin(self.layers, layer).any():
             ax.plot([self.x1, self.x2], [self.y1, self.y2], "k")
 
 
@@ -287,7 +288,7 @@ class LeakyWall(LineDoubletHoBase, LeakyWallEquation):
 
     See Also
     --------
-    :class:`.LeakyWallString`
+    :class:`~timflow.steady.linedoublet.LeakyWallString`
     """
 
     def __init__(
@@ -341,33 +342,22 @@ class LineDoubletStringBase(Element):
         aq=None,
     ):
         Element.__init__(
-            self, model, nparam=1, nunknowns=0, layers=layers, name=name, label=label
+            self, model, nparam=1, nunknowns=0, layers=0, name=name, label=label
         )
         self.xy = np.atleast_2d(xy).astype("d")
         if closed:
             self.xy = np.vstack((self.xy, self.xy[0]))
         self.order = order
+        self.res = res
         self.aq = aq
         self.ldlist = []
         self.x, self.y = self.xy[:, 0], self.xy[:, 1]
-        self.Nld = len(self.x) - 1
-        for i in range(self.Nld):
-            self.ldlist.append(
-                LineDoubletHoBase(
-                    model,
-                    x1=self.x[i],
-                    y1=self.y[i],
-                    x2=self.x[i + 1],
-                    y2=self.y[i + 1],
-                    delp=0.0,
-                    res=res,
-                    layers=layers,
-                    order=order,
-                    label=label,
-                    addtomodel=False,
-                    aq=aq,
-                )
-            )
+        self.nld = len(self.x) - 1
+        self.layers = parse_layers_for_string_element(layers, self.nld)
+        self.nlayers_per_child = np.array(
+            [len(self.layers[i]) for i in range(self.nld)], dtype=int
+        )
+        self.nlayers = int(self.nlayers_per_child.max())
 
     def __repr__(self):
         return self.name + " with nodes " + str(self.xy)
@@ -375,59 +365,59 @@ class LineDoubletStringBase(Element):
     def initialize(self):
         for ld in self.ldlist:
             ld.initialize()
-        self.ncp = self.Nld * self.ldlist[0].ncp  # Same order for all elements in string
-        self.nparam = self.Nld * self.ldlist[0].nparam
+
+        self.aq = []
+        for ld in self.ldlist:
+            if ld.aq not in self.aq:
+                self.aq.append(ld.aq)
+        for aq in self.aq:
+            aq.add_element(self)
+
+        self.nparam = sum(ld.nparam for ld in self.ldlist)
         self.nunknowns = self.nparam
-        self.xld = np.empty((self.Nld, 2))
-        self.yld = np.empty((self.Nld, 2))
-        for i, ld in enumerate(self.ldlist):
-            self.xld[i, :] = [ld.x1, ld.x2]
-            self.yld[i, :] = [ld.y1, ld.y2]
-        if self.aq is None:
-            self.aq = self.model.aq.find_aquifer_data(
-                self.ldlist[0].xc[0], self.ldlist[0].yc[0]
-            )
         self.parameters = np.zeros((self.nparam, 1))
-        # As parameters are only stored for the element not the list,
-        # we need to combine the following
-        self.xc = np.array([ld.xc for ld in self.ldlist]).flatten()
-        self.yc = np.array([ld.yc for ld in self.ldlist]).flatten()
-        self.xcin = np.array([ld.xcin for ld in self.ldlist]).flatten()
-        self.ycin = np.array([ld.ycin for ld in self.ldlist]).flatten()
-        self.xcout = np.array([ld.xcout for ld in self.ldlist]).flatten()
-        self.ycout = np.array([ld.ycout for ld in self.ldlist]).flatten()
-        self.cosnorm = np.array([ld.cosnorm for ld in self.ldlist]).flatten()
-        self.sinnorm = np.array([ld.sinnorm for ld in self.ldlist]).flatten()
-        self.aqin = self.model.aq.find_aquifer_data(self.xcin[0], self.ycin[0])
-        self.aqout = self.model.aq.find_aquifer_data(self.xcout[0], self.ycout[0])
-        self.resfac = self.ldlist[0].resfac
+
+    def equation(self):
+        mat = np.zeros((self.nunknowns, self.model.neq))
+        rhs = np.zeros(self.nunknowns)
+        ieq = 0
+        for ld in self.ldlist:
+            imat, irhs = ld.equation()
+            mat[ieq : ieq + ld.nunknowns] = imat
+            rhs[ieq : ieq + ld.nunknowns] = irhs
+            ieq = ieq + ld.nunknowns
+        return mat, rhs
 
     def potinf(self, x, y, aq=None):
         if aq is None:
             aq = self.model.aq.find_aquifer_data(x, y)
-        rv = np.zeros((self.Nld, self.ldlist[0].nparam, aq.naq))
-        for i in range(self.Nld):
-            rv[i] = self.ldlist[i].potinf(x, y, aq)
-        return rv.reshape((self.nparam, aq.naq))
+        rv = np.zeros((self.nparam, aq.naq))
+        istart = 0
+        for ld in self.ldlist:
+            rv[istart : istart + ld.nparam] = ld.potinf(x, y, aq)
+            istart += ld.nparam
+        return rv
 
     def disvecinf(self, x, y, aq=None):
         if aq is None:
             aq = self.model.aq.find_aquifer_data(x, y)
-        rv = np.zeros((2, self.Nld, self.ldlist[0].nparam, aq.naq))
-        for i in range(self.Nld):
-            rv[:, i] = self.ldlist[i].disvecinf(x, y, aq)
-        return rv.reshape((2, self.nparam, aq.naq))
+        rv = np.zeros((2, self.nparam, aq.naq))
+        istart = 0
+        for ld in self.ldlist:
+            rv[:, istart : istart + ld.nparam] = ld.disvecinf(x, y, aq)
+            istart += ld.nparam
+        return rv
 
     def plot(self, ax=None, layer=None):
         if ax is None:
             _, ax = plt.subplots()
             ax.set_aspect("equal", adjustable="datalim")
-        if (layer is None) or np.isin(layer, self.layers).any():
-            ax.plot(self.x, self.y, "k")
+        for ld in self.ldlist:
+            ld.plot(ax=ax, layer=layer)
 
 
 @store_input
-class ImpermeableWallString(LineDoubletStringBase, DisvecEquation):
+class ImpermeableWallString(LineDoubletStringBase):
     """Create a string of impermeable wall segments consisting of line-doublets.
 
     Parameters
@@ -437,10 +427,11 @@ class ImpermeableWallString(LineDoubletStringBase, DisvecEquation):
     xy : array or list
         list or array of (x,y) pairs of coordinates of end-points of
         the segments in the string
-    layers : scalar, list or array
-        layer(s) in which element is placed
-        if scalar: element is placed in this layer
-        if list or array: element is placed in all these layers
+    layers : int, list, tuple, or array
+        A scalar integer, flat list, or 1D array is broadcast to every segment.
+        A 2D array or nested list supplies one row per segment and may have
+        unequal row lengths. A flat list is always broadcast; use nested
+        single-item rows such as ``[[0], [1]]`` for one layer per segment.
     order : int (default is 0)
         polynomial order of potential jump along line-doublet
         (head jump if transmissivity is equal on each side of wall)
@@ -470,15 +461,28 @@ class ImpermeableWallString(LineDoubletStringBase, DisvecEquation):
         self.model.add_element(self)
 
     def initialize(self):
-        LineDoubletStringBase.initialize(self)
-        self.aq.add_element(self)
+        self.ldlist = []
+        for i in range(self.nld):
+            self.ldlist.append(
+                ImpermeableWall(
+                    self.model,
+                    x1=self.xy[i][0],
+                    y1=self.xy[i][1],
+                    x2=self.xy[i + 1][0],
+                    y2=self.xy[i + 1][1],
+                    order=self.order,
+                    layers=self.layers[i],
+                    addtomodel=False,
+                )
+            )
+        super().initialize()
 
     def setparams(self, sol):
         self.parameters[:, 0] = sol
 
 
 @store_input
-class LeakyWallString(LineDoubletStringBase, LeakyWallEquation):
+class LeakyWallString(LineDoubletStringBase):
     """Create a string of leaky wall segments consisting of line-doublets.
 
     Parameters
@@ -490,10 +494,11 @@ class LeakyWallString(LineDoubletStringBase, LeakyWallEquation):
         the segments in the string
     res : scalar
         resistance of leaky wall
-    layers : scalar, list or array
-        layer(s) in which element is placed
-        if scalar: element is placed in this layer
-        if list or array: element is placed in all these layers
+    layers : int, list, tuple, or array
+        A scalar integer, flat list, or 1D array is broadcast to every segment.
+        A 2D array or nested list supplies one row per segment and may have
+        unequal row lengths. A flat list is always broadcast; use nested
+        single-item rows such as ``[[0], [1]]`` for one layer per segment.
     order : int (default is 0)
         polynomial order of potential jump along line-doublet
         (head jump if transmissivity is equal on each side of wall)
@@ -502,7 +507,7 @@ class LeakyWallString(LineDoubletStringBase, LeakyWallEquation):
 
     See Also
     --------
-    :class:`.LeakyWall`
+    :class:`~timflow.steady.linedoublet.LeakyWall`
     """
 
     def __init__(self, model, xy=None, res=np.inf, layers=0, order=0, label=None):
@@ -523,8 +528,22 @@ class LeakyWallString(LineDoubletStringBase, LeakyWallEquation):
         self.model.add_element(self)
 
     def initialize(self):
-        LineDoubletStringBase.initialize(self)
-        self.aq.add_element(self)
+        self.ldlist = []
+        for i in range(self.nld):
+            self.ldlist.append(
+                LeakyWall(
+                    self.model,
+                    x1=self.xy[i][0],
+                    y1=self.xy[i][1],
+                    x2=self.xy[i + 1][0],
+                    y2=self.xy[i + 1][1],
+                    res=self.res,
+                    order=self.order,
+                    layers=self.layers[i],
+                    addtomodel=False,
+                )
+            )
+        super().initialize()
 
     def setparams(self, sol):
         self.parameters[:, 0] = sol
@@ -568,11 +587,11 @@ class ImpLineDoubletString(ImpermeableWallString):
 
 @store_input
 class LeakyLineDoublet(LeakyWall):
-    """Deprecated alias for :class:`.LeakyWall`.
+    """Deprecated alias for :class:`~timflow.steady.linedoublet.LeakyWall`.
 
     .. deprecated::
-        Use :class:`.LeakyWall` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linedoublet.LeakyWall` instead. This alias will
+        be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -586,11 +605,11 @@ class LeakyLineDoublet(LeakyWall):
 
 @store_input
 class LeakyLineDoubletString(LeakyWallString):
-    """Deprecated alias for :class:`.LeakyWallString`.
+    """Deprecated alias for :class:`~timflow.steady.linedoublet.LeakyWallString`.
 
     .. deprecated::
-        Use :class:`.LeakyWallString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linedoublet.LeakyWallString` instead. This alias
+        will be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):

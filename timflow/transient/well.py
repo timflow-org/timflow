@@ -17,6 +17,7 @@ from scipy.special import kv
 from timflow.transient.element import Element
 from timflow.transient.equation import HeadEquation, WellBoreStorageEquation
 from timflow.transient.invlapnumba import invlapcomp
+from timflow.utils import parse_layers_for_string_element
 
 
 class WellBase(Element):
@@ -485,28 +486,8 @@ class WellStringBase(Element):
         self.yw = self.xy[:, 1]
         self.nw = len(self.xw)
 
-        if isinstance(layers, (int, np.integer)):
-            layers = layers * np.ones((self.nw, 1), dtype=int)
-        elif isinstance(layers, (list, tuple)):
-            try:
-                nlayers = max(len(layers[i]) for i in range(self.nw))
-                layers = np.array(layers) * np.ones((self.nw, nlayers), dtype=int)
-            except ValueError:
-                pass
-            except TypeError:
-                layers = np.atleast_1d(layers) * np.ones((self.nw, 1), dtype=int)
-        elif isinstance(layers, np.ndarray):
-            if layers.ndim == 1:
-                layers = layers * np.ones((self.nw, layers.shape[0]), dtype=int)
-            else:
-                assert layers.shape[0] == self.nw, (
-                    "layers array must be shape (nwells, nlayers)"
-                )
-
-        self.layers = layers
-        self.nlayers_well = []
-        for i in range(self.nw):
-            self.nlayers_well.append(len(np.atleast_1d(self.layers[i])))
+        self.layers = parse_layers_for_string_element(layers, self.nw)
+        self.nlayers_well = [len(self.layers[i]) for i in range(self.nw)]
         self.wlist = []
 
     def __repr__(self):
@@ -678,7 +659,16 @@ class WellStringBase(Element):
 
 
 class WellString(WellStringBase):
-    """String of wells with specified total transient discharge."""
+    """String of wells with specified total transient discharge.
+
+    Parameters
+    ----------
+    layers : int, list, tuple, or numpy.ndarray
+        A scalar integer, flat list, or one-dimensional array is broadcast to
+        every well. A two-dimensional array or nested list supplies one row per
+        well and may have unequal row lengths. A flat list is always broadcast;
+        use nested single-item rows such as ``[[0], [1]]`` for one layer per well.
+    """
 
     def __init__(
         self,

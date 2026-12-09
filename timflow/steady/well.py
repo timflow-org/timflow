@@ -18,6 +18,7 @@ from timflow.steady.base_io import store_input
 from timflow.steady.element import Element
 from timflow.steady.equation import HeadEquation, MscreenWellNoflowEquation
 from timflow.steady.trace import tracelines
+from timflow.utils import parse_layers_for_string_element
 
 __all__ = [
     "Well",
@@ -773,7 +774,10 @@ class WellStringBase(Element):
     xy : array_like
         array of x and y coordinates of the well nodes
     layers : int, array or list
-        layer (int) or layers (list or array) where well is screened
+        A scalar integer, flat list, or 1D array is broadcast to every well.
+        A 2D array or nested list supplies one row per well and may have
+        unequal row lengths. A flat list is always broadcast; use nested
+        single-item rows such as ``[[0], [1]]`` for one layer per well.
     name : string
         name of the element
     label : string or None (default: None)
@@ -789,32 +793,11 @@ class WellStringBase(Element):
         self.xw = self.xy[:, 0]
         self.yw = self.xy[:, 1]
         self.nw = len(self.xw)
-
-        # convert layers to object containing layers per well
-        if isinstance(layers, (int, np.integer)):
-            layers = layers * np.ones((self.nw, 1), dtype=int)
-        elif isinstance(layers, (list, tuple)):
-            # first try to coerce into an array
-            try:
-                nlayers = max(len(layers[i]) for i in range(self.nw))
-                layers = np.array(layers) * np.ones((self.nw, nlayers), dtype=int)
-            except ValueError:  # list/tuple of different size tuples
-                pass
-            except TypeError:  # list/tuple of int
-                layers = np.atleast_1d(layers) * np.ones((self.nw, 1), dtype=int)
-
-        elif isinstance(layers, np.ndarray):
-            if layers.ndim == 1:
-                layers = layers * np.ones((self.nw, layers.shape[0]), dtype=int)
-            else:
-                assert layers.shape[0] == self.nw, (
-                    "layers array must be shape (nwells, nlayers)"
-                )
-        self.layers = layers
-        if isinstance(self.layers, np.ndarray):
-            self.nlayers = max(self.layers[i : i + 1].shape[1] for i in range(self.nw))
-        else:
-            self.nlayers = max(len(self.layers[i]) for i in range(self.nw))
+        self.layers = parse_layers_for_string_element(layers, self.nw)
+        self.nlayers_per_child = np.array(
+            [len(self.layers[i]) for i in range(self.nw)], dtype=int
+        )
+        self.nlayers = int(self.nlayers_per_child.max())
         self.wlist = []
 
     def __repr__(self):
@@ -889,7 +872,7 @@ class WellStringBase(Element):
             ax.set_aspect("equal", adjustable="datalim")
             ax.set_aspect("equal", adjustable="datalim")
         for iw, w in enumerate(self.wlist):
-            if (layer is None) or (layer in self.layers[iw]):
+            if layer is None or np.isin(self.layers[iw], layer).any():
                 ax.plot(w.xw, w.yw, "k.")
 
     def equation(self):
@@ -950,7 +933,10 @@ class WellString(WellStringBase):
     res : float
         resistance of the well screens
     layers : int, array or list
-        layer (int) or layers (list or array) where well is screened
+        A scalar integer, flat list, or 1D array is broadcast to every well.
+        A 2D array or nested list supplies one row per well and may have
+        unequal row lengths. A flat list is always broadcast; use nested
+        single-item rows such as ``[[0], [1]]`` for one layer per well.
     label : string or None (default: None)
         label of the well string
     """
@@ -1037,7 +1023,10 @@ class HeadWellString(WellStringBase):
     res : float
         resistance of the well screens
     layers : int, array or list
-        layer (int) or layers (list or array) where well is screened
+        A scalar integer, flat list, or 1D array is broadcast to every well.
+        A 2D array or nested list supplies one row per well and may have
+        unequal row lengths. A flat list is always broadcast; use nested
+        single-item rows such as ``[[0], [1]]`` for one layer per well.
     label : string or None (default: None)
         label of the well string
     """
@@ -1105,7 +1094,10 @@ class TargetHeadWellString(WellStringBase):
     res : float
         resistance of the well screens
     layers : int, array or list
-        layer (int) or layers (list or array) where well is screened
+        A scalar integer, flat list, or 1D array is broadcast to every well.
+        A 2D array or nested list supplies one row per well and may have
+        unequal row lengths. A flat list is always broadcast; use nested
+        single-item rows such as ``[[0], [1]]`` for one layer per well.
     hcp : float
         head at the control point (lcp, xcp, ycp)
     xcp : float

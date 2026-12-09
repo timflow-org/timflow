@@ -156,6 +156,7 @@ class LineSink1D(LineSink1DBase, MscreenWellEquation):
         resistance of line-sink
     wh : scalar or str
         distance over which water enters line-sink
+
         * if 'H': (default) distance is equal to the thickness of the aquifer layer
           (when flow comes mainly from one side)
         * if '2H': distance is twice the thickness of the aquifer layer
@@ -214,6 +215,7 @@ class River1D(LineSink1DBase, HeadEquation):
         resistance of line-sink
     wh : scalar or str
         distance over which water enters line-sink
+
         * if 'H': (default) distance is equal to the thickness of the aquifer layer
           (when flow comes mainly from one side)
         * if '2H': distance is twice the thickness of the aquifer layer
@@ -255,11 +257,11 @@ class River1D(LineSink1DBase, HeadEquation):
 
 @store_input
 class HeadLineSink1D(River1D):
-    """Deprecated alias for :class:`.River1D`.
+    """Deprecated alias for :class:`~timflow.steady.linesink1d.River1D`.
 
     .. deprecated::
-        Use :class:`.River1D` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linesink1d.River1D` instead. This alias will be
+        removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
