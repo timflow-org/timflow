@@ -84,7 +84,6 @@ class AquiferData:
             assert self.topboundary.startswith("con") or self.topboundary.startswith(
                 "phr"
             ), "Error: For Model3D, only 'confined' topboundary is currently implemented."
-        # self.D = self.T / self.Saq
         self.area = 1e200  # Smaller than default of ml.aq so that inhom is found
         self.name = name
         # set reference to top boundary element for background aquifers and inhoms
@@ -332,6 +331,19 @@ class AquiferData:
                 )
         return rv
 
+    def diffusivity(self):
+        """Aquifer diffusivity D = T / S in m^2/d.
+
+        For a phreatic top layer the storage coefficient is the specific
+        yield Saq (dimensionless) instead of S_s * H.
+        """
+        S = self.Saq * self.Haq
+        if self.topboundary.startswith("phr") or (
+            self.topboundary.startswith("con") and self.phreatictop
+        ):
+            S[0] = self.Saq[0]
+        return (self.kaq * self.Haq) / S
+
 
 class Aquifer(AquiferData):
     def __init__(
@@ -415,6 +427,13 @@ class Aquifer(AquiferData):
         self.inhomdict[inhom.name] = inhom
         self.model.initialized = False
         return inhom_number
+
+    def remove_inhom(self, inhom):
+        if inhom.name in self.inhomdict:
+            del self.inhomdict[inhom.name]
+            self.model.initialized = False
+        else:
+            raise ValueError(f"Inhomogeneity name '{inhom.name}' not found.")
 
 
 class SimpleAquifer(Aquifer):

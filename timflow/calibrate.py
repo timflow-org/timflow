@@ -34,6 +34,7 @@ from timflow.steady.model import Model as SteadyModel
 from timflow.steady.well import WellBase as SteadyWellElement
 from timflow.transient.model import Model as TransientModel
 from timflow.transient.well import WellBase as TransientWellElement
+from timflow.xsection import ModelXsection as UnifiedModelXsection
 
 
 @dataclass
@@ -365,13 +366,19 @@ class Calibrate:
 
     def __init__(
         self,
-        transient_model: TransientModel | None = None,
+        transient_model: TransientModel | UnifiedModelXsection | None = None,
         steady_model: SteadyModel | None = None,
         reference_time: float | None = None,
     ):
         if transient_model is None and steady_model is None:
             raise ValueError("At least one model must be provided.")
-        self.transient_model = transient_model
+        if isinstance(transient_model, UnifiedModelXsection):
+            ml_transient = transient_model.transient
+            ml_steady = transient_model.steady
+        else:
+            ml_transient = transient_model
+            ml_steady = steady_model
+        self.transient_model = ml_transient
         self.reference_time = reference_time
         self._parameters: dict[str, Parameter] = {}
         self.observations_dict: dict[str, HeadSeries | SteadyHead] = {}
@@ -381,14 +388,14 @@ class Calibrate:
 
         embedded_steady = getattr(transient_model, "steady", None)
         if embedded_steady is not None:
-            if steady_model is not None and steady_model is not embedded_steady:
+            if ml_steady is not None and ml_steady is not embedded_steady:
                 warnings.warn(
                     "The transient model already has a steady model embedded "
                     "(transient_model.steady). The steady_model argument will be "
                     "ignored and the embedded steady model will be used instead.",
                     stacklevel=2,
                 )
-            elif steady_model is None:
+            elif ml_steady is None:
                 warnings.warn(
                     "The transient model has an embedded steady model "
                     "(transient_model.steady). Using it as the steady model for "
@@ -397,7 +404,7 @@ class Calibrate:
                 )
             self.steady_model = embedded_steady
         else:
-            self.steady_model = steady_model
+            self.steady_model = ml_steady
 
     def set_aquifer_parameter(
         self,
@@ -465,6 +472,11 @@ class Calibrate:
         )
         for ml in models:
             for iaq in self._resolve_inhoms(ml, inhoms):
+                if not (0 <= from_lay <= to_lay < iaq.naq):
+                    raise ValueError(
+                        f"layers={layers} not valid for '{name}': the model has "
+                        f"{iaq.naq} aquifer(s)"
+                    )
                 arr = self._get_aquifer_parameter_array(ml, iaq, name)
                 slc = slice(from_lay, to_lay + 1)
                 param.add_target(arr, slc, model=ml, inhom=iaq)
@@ -1473,7 +1485,8 @@ class Calibrate:
         - Inhom objects are validated against `model.aq.inhomdict` values.
         - The string "background" or the object `model.aq` can be used to refer
           to the background aquifer.
-        - Invalid identifiers are ignored.
+        - Raises `ValueError` if any inhom is not recognized (i.e. not present in the
+          model)
         """
         if inhoms is None:
             return [model.aq]
@@ -1490,11 +1503,21 @@ class Calibrate:
                     resolved.append(model.aq)
                 elif i in model.aq.inhomdict:
                     resolved.append(model.aq.inhomdict[i])
+                else:
+                    raise ValueError(
+                        f"Inhomogeneity name '{i}' is not registered in model "
+                        f"{model.name}"
+                    )
             else:  # inhom object
                 if i is model.aq:
                     resolved.append(i)
                 elif i in model.aq.inhomdict.values():
                     resolved.append(i)
+                else:
+                    raise ValueError(
+                        f"Inhomogeneity object `{i}` is not registered in model "
+                        f"{model.name}"
+                    )
         return resolved
 
     @staticmethod
@@ -1526,6 +1549,10 @@ class Calibrate:
             lookup["Sll"] = aq.Sll
         if hasattr(aq, "kzoverkh"):
             lookup["kzoverkh"] = aq.kzoverkh
+        if hasattr(aq, "leffaq"):
+            lookup["leffaq"] = aq.leffaq
+        if hasattr(aq, "leffll"):
+            lookup["leffll"] = aq.leffll
         assert aq.model == model, "Aquifer does not belong to the given model"
         for prefix, arr in lookup.items():
             if name.startswith(prefix):

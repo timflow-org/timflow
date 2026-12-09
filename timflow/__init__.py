@@ -8,6 +8,6 @@ dot nl.
 """
 
 # ruff : noqa: F401
-from timflow import steady, transient
+from timflow import steady, transient, xsection
 from timflow.calibrate import Calibrate
 from timflow.version import __version__, show_versions
