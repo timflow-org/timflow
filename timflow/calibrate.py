@@ -1448,6 +1448,8 @@ class Calibrate:
         model_kwargs: dict | None = None,
         sharey: bool = False,
         units: dict | None = None,
+        names: list[str] | None = None,
+        sort: bool = True,
     ) -> tuple[plt.Figure, np.ndarray]:
         """Plot modeled vs observed transient head time series.
 
@@ -1455,11 +1457,6 @@ class Calibrate:
         comparing observed heads to the current model response. Call this
         method before calibration to inspect the initial fit, or after
         calibration to inspect the calibrated fit.
-
-        For a cross-section model (``ModelXsection``), subplots are ordered
-        by ``(x, layer)`` and titled with the observation's location and
-        layer. For other model types, where ``x`` alone is not a meaningful
-        ordering, subplots are ordered and titled by observation name instead.
 
         Parameters
         ----------
@@ -1484,6 +1481,13 @@ class Calibrate:
             Optional units to append to the axis labels and, for
             cross-section models, the per-subplot ``x`` value in the title,
             e.g. ``{"head": "m", "time": "days", "x": "m"}``.
+        names : list of str, optional
+            List of observation names to plot. If ``None`` (default), all
+            transient observations are plotted.
+        sort : bool, optional
+            If ``True``, subplots are sorted by ``(x, layer)`` for cross-section
+            models, or by observation name for other model types. If ``False``,
+            subplots are plotted in the order they were added or specified in ``names``.
 
         Returns
         -------
@@ -1492,17 +1496,31 @@ class Calibrate:
             One Axes per transient observation.
         """
         # Collect transient observations in insertion order
-        transient_items = [
-            (name, obs)
-            for name, obs in self.observations_dict.items()
-            if obs.model_key == "transient"
-        ]
-        transient_well_items = [
-            (name, obs)
-            for name, obs in self.observations_in_well_dict.items()
-            if obs.model_key == "transient"
-        ]
-        all_items = transient_items + transient_well_items
+        if names is None:
+            transient_items = [
+                (name, obs)
+                for name, obs in self.observations_dict.items()
+                if obs.model_key == "transient"
+            ]
+            transient_well_items = [
+                (name, obs)
+                for name, obs in self.observations_in_well_dict.items()
+                if obs.model_key == "transient"
+            ]
+            all_items = transient_items + transient_well_items
+        else:
+            all_items = []
+            for name in names:
+                if name in self.observations_dict:
+                    obs = self.observations_dict[name]
+                    if obs.model_key == "transient":
+                        all_items.append((name, obs))
+                elif name in self.observations_in_well_dict:
+                    obs = self.observations_in_well_dict[name]
+                    if obs.model_key == "transient":
+                        all_items.append((name, obs))
+                else:
+                    raise ValueError(f"Observation '{name}' not found.")
         n_obs = len(all_items)
 
         if n_obs == 0:
@@ -1511,16 +1529,17 @@ class Calibrate:
         # Cross-section models have a meaningful x-coordinate to sort/title
         # on; for other model types (e.g. areal models) fall back to the
         # observation name instead.
-        _model_for_type = (
-            self.transient_model
-            if self.transient_model is not None
-            else self.steady_model
-        )
-        is_xsection = type(_model_for_type).__name__ == "ModelXsection"
-        if is_xsection:
-            all_items = sorted(all_items, key=lambda item: (item[1].x, item[1].layer))
-        else:
-            all_items = sorted(all_items, key=lambda item: item[0])
+        if sort:
+            _model_for_type = (
+                self.transient_model
+                if self.transient_model is not None
+                else self.steady_model
+            )
+            is_xsection = type(_model_for_type).__name__ == "ModelXsection"
+            if is_xsection:
+                all_items = sorted(all_items, key=lambda item: (item[1].x, item[1].layer))
+            else:
+                all_items = sorted(all_items, key=lambda item: item[0])
 
         units = units or {}
         head_unit = f" [{units['head']}]" if "head" in units else ""
