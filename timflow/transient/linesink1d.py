@@ -260,6 +260,8 @@ class LineSink1D(LineSink1DBase, MscreenEquation):
         label=None,
     ):
         """Initialize a transient 1D line-sink with a specified discharge."""
+        if isinstance(tsandq, str) and tsandq == "fixed":
+            tsandq = [(0, 0)]
         super().__init__(
             model,
             xls,

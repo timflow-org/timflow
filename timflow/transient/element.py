@@ -32,11 +32,13 @@ class Element(ABC):
         """Element base class.
 
         Types of elements:
+
         * 'g': strength is given through time
         * 'v': boundary condition is variable through time
         * 'z': boundary condition is zero through time
 
         Definition of nlayers, Ncp, Npar, nunknowns:
+
         * nlayers: Number of layers that the element is screened in,
           as set in Element
         * Ncp: Number of control points along the element
@@ -50,21 +52,8 @@ class Element(ABC):
         self.layers = np.atleast_1d(layers)
         self.nlayers = len(self.layers)
         self.inhomelement = inhomelement  # tag inhomelements
-        #
-        self.tsandbc = np.atleast_2d(tsandbc).astype(float)
-        tsandbc_error = (
-            "tsandQ or tsandh need to be 2D lists"
-            + " or arrays, like [(0, 1), (2, 5), (8, 0)] "
-        )
-        assert self.tsandbc.shape[1] == 2, tsandbc_error
-        self.tstart, self.bcin = (
-            self.tsandbc[:, 0] - self.model.tstart,
-            self.tsandbc[:, 1],
-        )
-        if self.tstart[0] > 0:
-            self.tstart = np.hstack((np.zeros(1), self.tstart))
-            self.bcin = np.hstack((np.zeros(1), self.bcin))
-        #
+        # store raw time series; parsed into tstart/bcin/bc in setbc() during initialize
+        self.tsandbc = tsandbc
         # 'z' boundary condition thru time or 'v' boundary condition thru time
         self.type = type
         self.name = name
@@ -76,6 +65,21 @@ class Element(ABC):
         self.rzero = 30
 
     def setbc(self):
+        """Parse the raw tsandbc time series and compute step-wise bc.
+
+        Called from each element's initialize() (during Model.solve), so that
+        tsandbc can be modified after element creation and before solving.
+        """
+        tsandbc = np.atleast_2d(self.tsandbc).astype(float)
+        tsandbc_error = (
+            "tsandQ or tsandh need to be 2D lists"
+            + " or arrays, like [(0, 1), (2, 5), (8, 0)] "
+        )
+        assert tsandbc.shape[1] == 2, tsandbc_error
+        self.tstart, self.bcin = tsandbc[:, 0] - self.model.tstart, tsandbc[:, 1]
+        if self.tstart[0] > 0:
+            self.tstart = np.hstack((np.zeros(1), self.tstart))
+            self.bcin = np.hstack((np.zeros(1), self.bcin))
         if len(self.tstart) > 1:
             self.bc = np.zeros_like(self.bcin)
             self.bc[0] = self.bcin[0]
@@ -233,9 +237,11 @@ class Element(ABC):
         t : scalar, list or array
             times at which discharge is computed.
             t must be ordered and tmin <= t <= tmax
-        derivative : when derivative=0, returns discharge (default)
-                     when derivative=1, returns derivative of the discharge
-                     when derivative=-1, returns integrated discharge
+        derivative : int
+
+            * when derivative=0, returns discharge (default)
+            * when derivative=1, returns derivative of the discharge
+            * when derivative=-1, returns integrated discharge
 
 
         Returns
