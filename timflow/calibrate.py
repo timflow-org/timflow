@@ -1634,7 +1634,7 @@ class Calibrate:
                 ax.set_title(f"layer: {obs.layer}", loc="right", fontsize="medium")
             ax.set_ylabel(f"head{head_unit}")
             ax.grid(True)
-            ax.legend(loc=(0, 1), frameon=False, ncol=2)
+            ax.legend(loc=(0, 1), frameon=False, ncol=2, fontsize="medium")
             ax.set_xlim(left=t_plot[mask][0], right=t_plot[mask][-1])
             i += 1
         axes[-1].set_xlabel(f"time{time_unit}")
