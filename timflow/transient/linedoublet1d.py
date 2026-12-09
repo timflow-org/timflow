@@ -221,11 +221,11 @@ class ImpermeableWall1D(LeakyWall1D):
 
 
 class LeakyLineDoublet1D(LeakyWall1D):
-    """Deprecated alias for :class:`.LeakyWall1D`.
+    """Deprecated alias for :class:`~timflow.transient.linedoublet1d.LeakyWall1D`.
 
     .. deprecated::
-        Use :class:`.LeakyWall1D` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.transient.linedoublet1d.LeakyWall1D` instead. This
+        alias will be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):

@@ -525,6 +525,7 @@ class River(LineSinkHoBase, HeadEquation):
         resistance of line-sink
     wh : scalar or str
         distance over which water enters line-sink
+
         * if 'H': (default) distance is equal to the thickness of the aquifer layer
           (when flow comes mainly from one side)
         * if '2H': distance is twice the thickness of the aquifer layer
@@ -543,7 +544,7 @@ class River(LineSinkHoBase, HeadEquation):
 
     See Also
     --------
-    :class:`.RiverString`
+    :class:`~timflow.steady.linesink.RiverString`
 
     """
 
@@ -631,6 +632,7 @@ class Ditch(River):
         resistance of line-sink
     wh : scalar or str
         distance over which water enters line-sink
+
         * if 'H': (default) distance is equal to the thickness of the aquifer layer
           (when flow comes mainly from one side)
         * if '2H': distance is twice the thickness of the aquifer layer
@@ -649,7 +651,7 @@ class Ditch(River):
 
     See Also
     --------
-    :class:`.DitchString`
+    :class:`~timflow.steady.linesink.DitchString`
 
     """
 
@@ -923,7 +925,7 @@ class RiverString(LineSinkStringBase):
 
     See Also
     --------
-    :class:`.River`
+    :class:`~timflow.steady.linesink.River`
     """
 
     def __init__(
@@ -1149,11 +1151,11 @@ class LineSinkDitch(Ditch):
 
 
 class LineSinkDitchString(DitchString):
-    """Deprecated alias for :class:`.DitchString`.
+    """Deprecated alias for :class:`~timflow.steady.linesink.DitchString`.
 
     .. deprecated::
-        Use :class:`.DitchString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linesink.DitchString` instead. This alias will
+        be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -1166,11 +1168,11 @@ class LineSinkDitchString(DitchString):
 
 
 class HeadLineSink(River):
-    """Deprecated alias for :class:`.River`.
+    """Deprecated alias for :class:`~timflow.steady.linesink.River`.
 
     .. deprecated::
-        Use :class:`.River` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linesink.River` instead. This alias will be
+        removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -1183,11 +1185,11 @@ class HeadLineSink(River):
 
 
 class HeadLineSinkString(RiverString):
-    """Deprecated alias for :class:`.RiverString`.
+    """Deprecated alias for :class:`~timflow.steady.linesink.RiverString`.
 
     .. deprecated::
-        Use :class:`.RiverString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linesink.RiverString` instead. This alias will
+        be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):

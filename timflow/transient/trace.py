@@ -65,11 +65,12 @@ def timtrace(
         * message : list with text messages of each section of the pathline
         * status : numerical indication of the result. Negative is likely
           undesirable.
-            * -2 : reached maximum number of steps before reaching maximum time
-            * -1 : starting z value not inside aquifer
-            * +1 : reached maximum time
-            * +2 : reached element
-            * +3 : flows out of top of aquifer
+
+          * -2 : reached maximum number of steps before reaching maximum time
+          * -1 : starting z value not inside aquifer
+          * +1 : reached maximum time
+          * +2 : reached element
+          * +3 : flows out of top of aquifer
     """
     xyzt = [np.array([[xstart, ystart, zstart, tstartend[0]]])]
     messages = []
