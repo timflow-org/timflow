@@ -19,7 +19,6 @@ from timflow.transient.element import Element
 from timflow.transient.equation import (
     HeadEquation,
     HeadEquationNew,
-    MscreenDitchEquation,
     MscreenEquation,
 )
 from timflow.utils import parse_layers_for_string_element
