@@ -9,10 +9,6 @@ build:
   os: ubuntu-24.04
   tools:
     python: "3.13"
-  jobs:
-    build:
-      html:
-        - timeout 780 uv run --no-sync sphinx-build -v -T -b html -d docs/_build/doctrees -D language=en docs $READTHEDOCS_OUTPUT/html
 
 # Build documentation in the "docs/" directory with Sphinx
 sphinx:
