@@ -1473,7 +1473,7 @@ class Calibrate:
             the observed data. Default: black dots.
         model_kwargs : dict, optional
             Keyword arguments passed to :func:`matplotlib.axes.Axes.plot` for
-            the modeled response. Default: blue solid line.
+            the modeled response. Default: solid colored line.
         sharey : bool, optional
             If ``True``, all subplots share the same y-axis limits.
             Default is ``False``.
