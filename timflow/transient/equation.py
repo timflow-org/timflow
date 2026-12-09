@@ -85,11 +85,17 @@ class HeadEquation:
                     i
                 ].unitpotentiallayers(self.xc[icp], self.yc[icp], self.layers)
             if self.type == "v":
-                iself = self.model.vbclist.index(self)
-                for i in range(self.nlayers):
-                    rhs[istart + i, self.model.ngbc + iself, :] = (
-                        self.pc[istart + i] / self.model.p
-                    )
+                try:
+                    iself = self.model.vbclist.index(self)
+                    for i in range(self.nlayers):
+                        rhs[istart + i, self.model.ngbc + iself, :] = (
+                            self.pc[istart + i] / self.model.p
+                        )
+                # for string elements, sub-element (self) is not in vbclist,
+                # so skip this part. It has to be set in string elements equation()
+                # method.
+                except ValueError:
+                    pass
         return mat, rhs
 
 
@@ -197,7 +203,7 @@ class LeakyWallEquation:
                     mat[istart : istart + self.nlayers, ieq : ieq + e.nunknowns, :] = (
                         qx * self.cosout[icp] + qy * self.sinout[icp]
                     )
-                    if e == self:
+                    if e is self:
                         hmin = (
                             e.potinflayers(self.xcneg[icp], self.ycneg[icp], self.layers)
                             / self.aq.T[self.layers][:, np.newaxis, np.newaxis]
@@ -285,8 +291,14 @@ class MscreenEquation:
                     head[:-1, :] - head[1:, :]
                 )
             if self.type == "v":
-                iself = self.model.vbclist.index(self)
-                rhs[istart + self.nlayers - 1, self.model.ngbc + iself, :] = 1.0
+                try:
+                    iself = self.model.vbclist.index(self)
+                    rhs[istart + self.nlayers - 1, self.model.ngbc + iself, :] = 1.0
+                # for string elements, sub-element (self) is not in vbclist,
+                # so skip this part. It has to be set in string elements equation()
+                # method.
+                except ValueError:
+                    pass
             # If self.type == 'z', it should sum to zero,
             # which is the default value of rhs
         return mat, rhs

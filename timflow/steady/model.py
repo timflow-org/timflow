@@ -23,7 +23,7 @@ from tqdm import tqdm
 from timflow.steady.aquifer import Aquifer, SimpleAquifer
 from timflow.steady.aquifer_parameters import param_3d, param_maq
 from timflow.steady.constant import ConstantStar
-from timflow.steady.plots import PlotSteady
+from timflow.steady.plots import PlotSteady, PlotSteadyXsection
 
 __all__ = ["Model", "ModelMaq", "Model3D", "ModelXsection"]
 
@@ -74,8 +74,10 @@ class Model:
         resistance between two consecutive aquifer layers
         if ltype[0]='a': length is number of aquifers - 1
         if ltype[0]='l': length is number of aquifers
-    npor : array
-        porosity of all layers from the top down
+    poraq : array
+        porosity of all aquifer layers
+    porll : array
+        porosity of all leaky layers
     ltype : array of characters
         array indicating for each layer whether it is
         'a' aquifer layer
@@ -84,12 +86,12 @@ class Model:
         head above the top leaky layer, only used if top is semi-confined.
     """
 
-    def __init__(self, kaq, z, c, npor, ltype, model3d=False, hstar=None):
+    def __init__(self, kaq, z, c, poraq, porll, ltype, model3d=False, hstar=None):
         # All input variables are numpy arrays
         # That should be checked outside this function
         self.elementlist = []
         self.elementdict = {}  # only elements that have a label
-        self.aq = Aquifer(self, kaq, c, z, npor, ltype, model3d=model3d)
+        self.aq = Aquifer(self, kaq, c, z, poraq, porll, ltype, model3d=model3d)
         self.name = "Model"
         self.model_type = "steady"  # Model type for plotting and other purposes
 
@@ -789,7 +791,7 @@ class Model:
         if aq.ltype[0] == "l":
             qzlayer[0] = (h[0] - aq.hstar) / aq.c[0]
         if ltype == "l":
-            vz = qzlayer[layer] / aq.nporll[layer]
+            vz = qzlayer[layer] / aq.porll[layer]
             vx = 0
             vy = 0
         else:
@@ -799,10 +801,10 @@ class Model:
                 qztop += self.qztop(x, y)
             vz = (
                 qzbot + (z - aq.zaqbot[layer]) / aq.Haq[layer] * (qztop - qzbot)
-            ) / aq.nporaq[layer]
+            ) / aq.poraq[layer]
             qx, qy = self.disvec(x, y, aq=aq)
-            vx = qx[layer] / (aq.Haq[layer] * aq.nporaq[layer])
-            vy = qy[layer] / (aq.Haq[layer] * aq.nporaq[layer])
+            vx = qx[layer] / (aq.Haq[layer] * aq.poraq[layer])
+            vy = qy[layer] / (aq.Haq[layer] * aq.poraq[layer])
         return np.array([vx, vy, vz])
 
     def solve(self, printmat=0, sendback=0, silent=False):
@@ -1007,24 +1009,35 @@ class ModelMaq(Model):
     z : array or list
         Elevation of tops and bottoms of the aquifers from the top down.
         Leaky layers may have zero thickness.
-           * if topboundary='conf': length is 2 * number of aquifers
-           * if topboundary='semi': length is 2 * number of aquifers + 1
-             as top of leaky layer on top of systems needs to be specified
+
+        * if topboundary='conf': length is 2 * number of aquifers
+        * if topboundary='semi': length is 2 * number of aquifers + 1
+          as top of leaky layer on top of systems needs to be specified
     c : float, array or list
         Resistance of leaky layers from the top down.
+
            * if float, resistance is the same for all leaky layers
            * if topboundary='conf': length is number of aquifers - 1
            * if topboundary='semi': length is number of aquifers
-    npor : float, array or list
-        Porosity of all aquifers and leaky layers from the top down.
-           * if float, porosity is the same for all layers
-           * if topboundary='conf': length is 2 * number of aquifers - 1
-           * if topboundary='semi': length is 2 * number of aquifers
+    poraq : float, array or list
+        Porosity of all aquifers from the top down.
+
+           * if float, porosity is the same for all aquifers
+           * length is number of aquifers
+    porll : float, array or list
+        Porosity of all leaky layers from the top down.
+
+           * if float, porosity is the same for all leaky layers
+           * if topboundary='conf': length is number of aquifers - 1
+           * if topboundary='semi': length is number of aquifers
     topboundary : string, 'conf' or 'semi' (default is 'conf')
         Indicates whether the topboundary is confined ('conf') or
         semi-confined ('semi').
     hstar : float or None (default is None)
         Head value above semi-confining top, only read if topboundary='semi'.
+    npor : float, array or list, optional
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq` and `porll` if
+        provided.
 
     Examples
     --------
@@ -1034,13 +1047,27 @@ class ModelMaq(Model):
 
     """
 
-    def __init__(self, kaq=1, z=None, c=None, npor=0.3, topboundary="conf", hstar=None):
+    def __init__(
+        self,
+        kaq=1,
+        z=None,
+        c=None,
+        poraq=0.3,
+        porll=0.3,
+        topboundary="conf",
+        hstar=None,
+        npor=None,
+    ):
         if c is None:
             c = []
         if z is None:
             z = [1, 0]
-        kaq, c, npor, ltype = param_maq(kaq, z, c, npor, topboundary)
-        super().__init__(kaq=kaq, z=z, c=c, npor=npor, ltype=ltype, hstar=hstar)
+        kaq, c, poraq, porll, ltype = param_maq(
+            kaq, z, c, poraq, porll, topboundary, npor=npor
+        )
+        super().__init__(
+            kaq=kaq, z=z, c=c, poraq=poraq, porll=porll, ltype=ltype, hstar=hstar
+        )
         self.name = "ModelMaq"
 
 
@@ -1064,12 +1091,10 @@ class Model3D(Model):
         vertical anisotropy ratio vertical k divided by horizontal k
         if float, value is the same for all layers
         length is number of layers
-    npor : float, array or list
-        porosity of all aquifer layers
-        from the top down
-        if float, porosity is the same for all layers
-        if topboundary='conf': length is number of layers
-        if topboundary='semi': length is number of layers + 1
+    poraq : float, array or list
+        porosity of all aquifer layers.
+    porll : float, array or list
+        porosity of the leaky layers.
     topboundary : string, 'conf' or 'semi' (default is 'conf')
         indicating whether the top is confined ('conf') or
         semi-confined ('semi')
@@ -1079,6 +1104,9 @@ class Model3D(Model):
         thickness of top semi-confining layer (read if topboundary='semi')
     hstar : float or None (default is None)
         head value above semi-confining top (read if topboundary='semi')
+    npor : float, array or list, optional
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq` and `porll` if
+        provided.
 
     Notes
     -----
@@ -1100,11 +1128,13 @@ class Model3D(Model):
         kaq=1,
         z=None,
         kzoverkh=1,
-        npor=0.3,
+        poraq=0.3,
+        porll=0.3,
         topboundary="conf",
         topres=0,
         topthick=0,
         hstar=0,
+        npor=None,
     ):
         """Model3D.
 
@@ -1115,14 +1145,21 @@ class Model3D(Model):
         """
         if z is None:
             z = [1, 0]
-        kaq, kzoverkh, c, npor, ltype = param_3d(
-            kaq, z, kzoverkh, npor, topboundary, topres
+        kaq, kzoverkh, c, poraq, porll, ltype = param_3d(
+            kaq, z, kzoverkh, poraq, porll, topboundary, topres, npor=npor
         )
-        if topboundary == "semi":
+        if topboundary.startswith("sem"):
             z = np.hstack((z[0] + topthick, z))
         model3d = True
         super().__init__(
-            kaq=kaq, z=z, c=c, npor=npor, ltype=ltype, model3d=model3d, hstar=hstar
+            kaq=kaq,
+            z=z,
+            c=c,
+            poraq=poraq,
+            porll=porll,
+            ltype=ltype,
+            model3d=model3d,
+            hstar=hstar,
         )
         self.aq.kzoverkh = kzoverkh  # add kzoverkh to aquifer object
         self.name = "Model3D"
@@ -1152,7 +1189,7 @@ class ModelXsection(Model):
         self.elementdict = {}  # only elements that have a label
         self.aq = SimpleAquifer(self, naq)
 
-        self.plots = PlotSteady(self)
+        self.plots = PlotSteadyXsection(self)
         self.name = "ModelXsection"
         self.model_type = "steady"
 
@@ -1165,6 +1202,8 @@ class ModelXsection(Model):
         aquifers in the model, and whether the inhoms span from -inf to inf.
         """
         # check aquifers
+        if not self.aq.inhomdict:
+            return
         naqs = {}
         for inhom in self.aq.inhomdict.values():
             naqs[inhom.name] = inhom.naq

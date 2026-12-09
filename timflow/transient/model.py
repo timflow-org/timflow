@@ -26,7 +26,7 @@ from timflow.transient.invlapnumba import (
     invlap,
     invlapcomp,
 )
-from timflow.transient.plots import PlotTransient
+from timflow.transient.plots import PlotTransient, PlotTransientXsection
 
 _WORKER_STATE = {"model": None}
 
@@ -173,6 +173,9 @@ class Model:
         self.initialized = True
 
     def addelement(self, e):
+        self.add_element(e)
+
+    def add_element(self, e):
         if e.label is not None:
             self.elementdict[e.label] = e
         if e.type == "g":
@@ -184,6 +187,9 @@ class Model:
         self.initialized = False
 
     def removeelement(self, e):
+        self.remove_element(e)
+
+    def remove_element(self, e):
         if e.label is not None:
             self.elementdict.pop(e.label)
         if e.type == "g":
@@ -426,26 +432,38 @@ class Model:
             if ltype == "a":
                 rv[iz] = haq[lay]
             elif ltype == "l":
-                if lay == 0:
-                    if aq.topboundary == "sem":
-                        eta = (
-                            headbar[:, lay]
-                            * np.sinh(aq.alpha[lay] * (aq.z[lay] - z[iz]))
-                            / np.sinh(aq.alpha[lay] * aq.Hll[lay])
-                        )
-                    elif aq.topboundary == "lea":
+                if aq.topboundary == "sem":
+                    if hasattr(aq, "tsandhstar") and aq.tsandhstar is not None:
+                        h0 = 1 / self.p  # hard coded as 1 / p
+                    else:
+                        h0 = 0
+                    if lay == 0:
+                        htop = h0
+                        ztop = aq.z[0]
+                    else:
+                        htop = headbar[:, lay - 1]
+                        ztop = aq.zaqbot[lay - 1]
+                    eta = aq.leffll[lay] * h0 + (
+                        (htop - aq.leffll[lay] * h0)
+                        * np.sinh(aq.alpha[lay] * (z[iz] - aq.zaqtop[lay]))
+                        + (headbar[:, lay] - aq.leffll[lay] * h0)
+                        * np.sinh(aq.alpha[lay] * (ztop - z[iz]))
+                    ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])
+                else:  # aq.topboundary == "lea"
+                    if lay == 0:
                         eta = (
                             headbar[:, lay]
                             * np.cosh(aq.alpha[lay] * (aq.z[lay] - z[iz]))
                             / np.cosh(aq.alpha[lay] * aq.Hll[lay])
                         )
-                else:
-                    eta = (
-                        headbar[:, lay - 1]
-                        * np.sinh(aq.alpha[lay] * (z[iz] - aq.zaqtop[lay]))
-                        + headbar[:, lay]
-                        * np.sinh(aq.alpha[lay] * (aq.zaqbot[lay - 1] - z[iz]))
-                    ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])
+                    else:
+                        ztop = aq.zaqbot[lay - 1]
+                        eta = (
+                            headbar[:, lay - 1]
+                            * np.sinh(aq.alpha[lay] * (z[iz] - aq.zaqtop[lay]))
+                            + headbar[:, lay] * np.sinh(aq.alpha[lay] * (ztop - z[iz]))
+                        ) / np.sinh(aq.alpha[lay] * aq.Hll[lay])
+
                 eta = eta[:, np.newaxis, :]
                 if returneta:
                     return eta
@@ -460,8 +478,8 @@ class Model:
                     self.ebc,
                     1,
                 )
-        if aq.topboundary[:3] == "sem":
-            rv += aq.headsemitoplayer(x, y, z, t)
+        #        if aq.topboundary[:3] == "sem":
+        #            rv += aq.headsemitoplayer(x, y, z, t)
         return rv
 
     def velocompold(self, x, y, z, t, aq=None, layer_ltype=[0, 0]):
@@ -538,12 +556,12 @@ class Model:
                         x, y, t, layers=[layer, layer + 1], aq=aq, neglect_steady=True
                     )[:, 0]
             # this works because c[0] = 1e100 for impermeable top
-            qztop = (h[1] - h[0]) / self.aq.c[layer]
+            qztop = (h[1] - h[0]) / aq.c[layer]
             # TODO: modify for infiltration in top aquifer
             # if layer == 0:
             #    qztop += self.qztop(x, y)
             if layer < aq.naq - 1:
-                qzbot = (h[2] - h[1]) / self.aq.c[layer + 1]
+                qzbot = (h[2] - h[1]) / aq.c[layer + 1]
             else:
                 qzbot = 0.0
             vz = (
@@ -671,7 +689,7 @@ class Model:
     def strength(self, elabel, t):
         return self.elementdict[elabel].strength(t - self.tstart)
 
-    def headalongline(self, x, y, t, layers=None, neglect_steady=False):
+    def headalongline(self, x, y, t, layers=None):
         """Head along line or curve.
 
         Parameters
@@ -684,9 +702,6 @@ class Model:
             times for which grid is returned
         layers : integer, list or array, optional
             layers for which grid is returned
-        neglect_steady : bool, optional
-            if `True`, the steady-state contribution from `self.steady` (if set)
-            is not added to the result, by default `False`
 
         Returns
         -------
@@ -704,7 +719,7 @@ class Model:
         t = np.atleast_1d(t)
         h = np.zeros((Nlayers, len(t), nx))
         for i in range(nx):
-            h[:, :, i] = self.head(xg[i], yg[i], t, layers, neglect_steady=neglect_steady)
+            h[:, :, i] = self.head(xg[i], yg[i], t, layers)
         return h
 
     def disvecalongline(self, x, y, t, layers=None):
@@ -1434,8 +1449,8 @@ class ModelXsection(Model):
         if self.steady is not None:
             self.steady.solve()
 
-        self.plots = PlotTransient(self)
-        self.plot = self.plots.topview
+        self.plots = PlotTransientXsection(self)
+        self.plot = self.plots.xsection
         self.name = "ModelXsection"
         self.model_type = "transient"
 
@@ -1448,6 +1463,8 @@ class ModelXsection(Model):
         aquifers in the model, and whether the inhoms span from -inf to inf.
 
         """
+        if not self.aq.inhomdict:
+            return
         # check aquifers
         naqs = {}
         for inhom in self.aq.inhomdict.values():
@@ -1501,6 +1518,8 @@ class ModelXsection(Model):
         Checks that no elements are located exactly on the boundaries between
         inhomogeneities.
         """
+        if self.aq.inhomdict and len(self.elementlist) == 0:
+            return
         x1list = np.sort([inhom.x1 for inhom in self.aq.inhomdict.values()])
         x2list = np.sort([inhom.x2 for inhom in self.aq.inhomdict.values()])
         elements = [e for e in self.elementlist if not e.inhomelement]

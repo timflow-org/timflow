@@ -45,7 +45,11 @@ and [`TTim`](https://github.com/mbakker7/ttim). Git history is maintained within
 
 ## Citation
 
-Some of the papers that you may want to cite when using `timflow` are:
+Use the following citation to cite `timflow` in your work:
+
+Bakker, M. and Brakenhoff, D. (2026), Timflow: Multi-Layer Analytic Element Modeling in Continuous Space and Time. Groundwater, 64: 717-720. https://doi.org/10.1111/gwat.70109
+
+Some other papers that describe the theory behind `timflow` are:
 
 * Steady-state flow:
   * Bakker, M., and O.D.L. Strack. 2003. Analytic Elements for Multiaquifer Flow.
