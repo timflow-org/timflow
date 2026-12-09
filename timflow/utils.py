@@ -51,7 +51,6 @@ def _resolve_porosity(poraq, porll, npor, ltype):
     if len(porll_layers) > 0:
         porll = porll_layers
     return poraq, porll
-import numpy as np
 
 
 def parse_layers_for_string_element(
