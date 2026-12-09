@@ -17,6 +17,7 @@ import numpy as np
 
 from timflow.steady.aquifer import AquiferData
 from timflow.steady.aquifer_parameters import param_3d, param_maq
+from timflow.steady.base_io import store_input
 from timflow.steady.constant import ConstantStar
 from timflow.steady.linesink1d import FluxDiffLineSink1D, HeadDiffLineSink1D
 from timflow.steady.stripareasink import XsectionAreaSinkInhom
@@ -346,6 +347,7 @@ class Xsection(AquiferData):
         return ax
 
 
+@store_input
 class XsectionMaq(Xsection):
     """Cross-section inhomogeneity for a multi-aquifer sequence.
 
@@ -405,6 +407,7 @@ class XsectionMaq(Xsection):
         name=None,
         npor=None,
     ):
+        self.topboundary = topboundary
         if c is None:
             c = []
         if z is None:
@@ -418,6 +421,7 @@ class XsectionMaq(Xsection):
         )
 
 
+@store_input
 class Xsection3D(Xsection):
     """Cross-section inhomogeneity consisting of stacked aquifer layers.
 
@@ -486,6 +490,7 @@ class Xsection3D(Xsection):
         name=None,
         npor=None,
     ):
+        self.topboundary = topboundary
         if z is None:
             z = [1, 0]
         kaq, kzoverkh, c, poraq, porll, ltype = param_3d(
@@ -514,6 +519,7 @@ class StripInhom(Xsection):
         )
 
 
+@store_input
 class StripInhomMaq(XsectionMaq):
     def __init__(
         self,
@@ -553,6 +559,7 @@ class StripInhomMaq(XsectionMaq):
         )
 
 
+@store_input
 class StripInhom3D(Xsection3D):
     def __init__(
         self,

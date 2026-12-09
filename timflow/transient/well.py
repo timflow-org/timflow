@@ -337,7 +337,7 @@ class Well(WellBase, WellBoreStorageEquation):
             name="Well",
             label=label,
         )
-        if (rc is None) or (rc <= 0):
+        if (rc is None) or (np.asarray(rc) <= 0):
             self.rc = np.zeros(1)
         else:
             self.rc = np.atleast_1d(rc).astype("float")

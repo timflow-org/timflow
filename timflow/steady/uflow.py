@@ -9,12 +9,14 @@ Example::
 
 import numpy as np
 
+from timflow.steady.base_io import store_input
 from timflow.steady.element import Element
 from timflow.steady.model import ModelXsection
 
 __all__ = ["Uflow"]
 
 
+@store_input
 class Uflow(Element):
     """Add uniform flow to the model.
 
