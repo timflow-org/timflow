@@ -82,7 +82,16 @@ def serialize(value):
     :return: Object in exportable form.
     """
     if isinstance(value, np.ndarray):
-        return value.tolist()
+        return serialize(value.tolist())
+    if isinstance(value, np.generic):
+        result = value.item()
+        if isinstance(result, np.generic):
+            raise TypeError(f"Unsupported NumPy scalar type: {value.dtype}")
+        return serialize(result)
+    if isinstance(value, (list, tuple)):
+        return [serialize(item) for item in value]
+    if isinstance(value, dict):
+        return {key: serialize(item) for key, item in value.items()}
     return value
 
 
@@ -92,8 +101,6 @@ def deserialize(value):
     :param value: Imported object
     :return: Object as correct python-type.
     """
-    if isinstance(value, list):
-        return np.array(value)
     return value
 
 
