@@ -30,10 +30,10 @@ import pandas as pd
 from scipy.linalg import LinAlgError, get_lapack_funcs, svd
 from scipy.optimize import least_squares
 
-from timflow.steady.element import Element as SteadyElement
 from timflow.steady.model import Model as SteadyModel
-from timflow.transient.element import Element as TransientElement
+from timflow.steady.well import WellBase as SteadyWellElement
 from timflow.transient.model import Model as TransientModel
+from timflow.transient.well import WellBase as TransientWellElement
 
 
 @dataclass
@@ -149,7 +149,7 @@ class SteadyHeadInWell:
     ----------
     name : str
         Observation name.
-    element : SteadyElement
+    element : SteadyWellElement
         Well element in which the head is observed.
     x, y : float
         Location of the element.
@@ -162,7 +162,7 @@ class SteadyHeadInWell:
     """
 
     name: str
-    element: SteadyElement
+    element: SteadyWellElement
     x: float
     y: float
     layer: int
@@ -272,7 +272,7 @@ class HeadSeriesInWell:
     ----------
     name : str
         Observation name.
-    element : TransientElement
+    element : TransientWellElement
         Well element at which heads are observed.
     t : np.ndarray
         Observation times.
@@ -294,7 +294,7 @@ class HeadSeriesInWell:
     """
 
     name: str
-    element: TransientElement
+    element: TransientWellElement
     t: np.ndarray
     h: np.ndarray
     weights: Optional[np.ndarray] = None
@@ -562,7 +562,7 @@ class Calibrate:
         )
 
     def add_steady_head_in_well(
-        self, name: str, well_element: SteadyElement, h: float, weight: float = 1.0
+        self, name: str, well_element: SteadyWellElement, h: float, weight: float = 1.0
     ) -> None:
         """Add a steady-state head observation inside a well.
 
@@ -570,7 +570,7 @@ class Calibrate:
         ----------
         name : str
             Unique observation name.
-        well_element : SteadyElement
+        well_element : SteadyWellElement
             Well element at which the head is observed.
         h : float
             Observed head.
@@ -584,6 +584,10 @@ class Calibrate:
             pump_well = timflow.steady.Well(...)
             cal.add_steady_head_in_well("well1", well_element=pump_well, h=0.8)
         """
+        if not isinstance(well_element, SteadyWellElement):
+            raise TypeError(
+                f"well_element must be a steady well element, got {type(well_element)}"
+            )
         if self.steady_model is None:
             raise ValueError(
                 "Steady model must be provided to add steady head observations."
@@ -735,7 +739,7 @@ class Calibrate:
     def add_head_time_series_in_well(
         self,
         name: str,
-        well_element: TransientElement,
+        well_element: TransientWellElement,
         t: np.ndarray,
         h: np.ndarray,
         constant: float | tuple[float, float, float] | None = None,
@@ -748,7 +752,7 @@ class Calibrate:
         ----------
         name : str
             Unique observation name.
-        well_element : TransientElement
+        well_element : TransientWellElement
             Well element in which heads are observed.
         t : array_like
             Observation times.
@@ -781,6 +785,10 @@ class Calibrate:
             pump_well = timflow.transient.Well(...)
             cal.add_head_time_series_in_well("well1", well_element=pump_well, t=t, h=h)
         """
+        if not isinstance(well_element, TransientWellElement):
+            raise TypeError(
+                f"well_element must be a transient well element, got {type(well_element)}"
+            )
         if self.transient_model is None:
             raise ValueError("Transient model must be provided to add head time series.")
         obs = HeadSeriesInWell(

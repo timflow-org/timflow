@@ -16,6 +16,7 @@ from timflow.bessel.besselnumba import disbeslsv, potbeslsv
 from timflow.steady.controlpoints import controlpoints, strengthinf_controlpoints
 from timflow.steady.element import Element
 from timflow.steady.equation import HeadEquation
+from timflow.utils import parse_layers_for_string_element
 
 __all__ = [
     "River",
@@ -524,6 +525,7 @@ class River(LineSinkHoBase, HeadEquation):
         resistance of line-sink
     wh : scalar or str
         distance over which water enters line-sink
+
         * if 'H': (default) distance is equal to the thickness of the aquifer layer
           (when flow comes mainly from one side)
         * if '2H': distance is twice the thickness of the aquifer layer
@@ -542,7 +544,7 @@ class River(LineSinkHoBase, HeadEquation):
 
     See Also
     --------
-    :class:`.RiverString`
+    :class:`~timflow.steady.linesink.RiverString`
 
     """
 
@@ -630,6 +632,7 @@ class Ditch(River):
         resistance of line-sink
     wh : scalar or str
         distance over which water enters line-sink
+
         * if 'H': (default) distance is equal to the thickness of the aquifer layer
           (when flow comes mainly from one side)
         * if '2H': distance is twice the thickness of the aquifer layer
@@ -648,7 +651,7 @@ class Ditch(River):
 
     See Also
     --------
-    :class:`.DitchString`
+    :class:`~timflow.steady.linesink.DitchString`
 
     """
 
@@ -712,11 +715,16 @@ class Ditch(River):
         self.parameters[:, 0] = sol
 
 
-class LineSinkStringBase2(Element):
+class LineSinkStringBase(Element):
     """Alternative implementation that loops through line-sinks to build equation.
 
     Has the advantage that it is easier to have different line-sinks in different layers
     and/or aquifers.
+
+    A scalar integer, flat list, or 1D array of layer indices is broadcast to
+    every segment. A 2D array or nested list supplies one row per segment and
+    may have unequal row lengths. Flat lists are always broadcast; use nested
+    single-item rows such as ``[[0], [1]]`` for one layer per segment.
 
     """
 
@@ -733,7 +741,7 @@ class LineSinkStringBase2(Element):
         aq=None,
     ):
         Element.__init__(
-            self, model, nparam=1, nunknowns=0, layers=layers, name=name, label=label
+            self, model, nparam=1, nunknowns=0, layers=0, name=name, label=label
         )
         self.xy = np.atleast_2d(xy).astype("d")
         if closed:
@@ -748,14 +756,11 @@ class LineSinkStringBase2(Element):
             self.nls = len(self.xy)
             self.x = None
             self.y = None
-        if self.layers.ndim == 1:
-            if len(self.layers) == self.nls:
-                self.layers = self.layers[:, np.newaxis]
-            else:  # entire string in these layers
-                self.layers = self.layers * np.ones(
-                    (self.nls, len(self.layers)), dtype="int"
-                )
-        self.nlayers = len(self.layers[0])
+        self.layers = parse_layers_for_string_element(layers, self.nls)
+        self.nlayers_per_child = np.array(
+            [len(self.layers[i]) for i in range(self.nls)], dtype=int
+        )
+        self.nlayers = int(self.nlayers_per_child.max())
 
     def __repr__(self):
         return self.name + " with " + len(self.xy) + " segments"
@@ -769,11 +774,8 @@ class LineSinkStringBase2(Element):
                 self.aq.append(ls.aq)
         for aq in self.aq:
             aq.add_element(self)
-        # Same order for all elements in string
-        # self.ncp = sum(ls.ncp for ls in self.lslist)
         self.nparam = sum(ls.nparam for ls in self.lslist)
         self.nunknowns = self.nparam
-        # where are self.xls and self.yls used? self.xls and self.yls removed
         self.parameters = np.zeros((self.nparam, 1))
 
     def potinf(self, x, y, aq=None):
@@ -797,57 +799,69 @@ class LineSinkStringBase2(Element):
         """
         if aq is None:
             aq = self.model.aq.find_aquifer_data(x, y)
-        rv = np.zeros((self.nls, self.lslist[0].nparam, aq.naq))
+        rv = np.zeros((self.nparam, aq.naq))
         if aq in self.aq:
-            for i, ls in enumerate(self.lslist):
-                rv[i] = ls.potinf(x, y, aq)
-        return rv.reshape((self.nparam, aq.naq))
+            i = 0
+            for ls in self.lslist:
+                rv[i : i + ls.nparam] = ls.potinf(x, y, aq)
+                i += ls.nparam
+        return rv
 
     def disvecinf(self, x, y, aq=None):
         if aq is None:
             aq = self.model.aq.find_aquifer_data(x, y)
-        rv = np.zeros((2, self.nls, self.lslist[0].nparam, aq.naq))
+        rv = np.zeros((2, self.nparam, aq.naq))
         if aq in self.aq:
-            for i, ls in enumerate(self.lslist):
-                rv[:, i] = ls.disvecinf(x, y, aq)
-        return rv.reshape((2, self.nparam, aq.naq))
+            i = 0
+            for ls in self.lslist:
+                rv[:, i : i + ls.nparam] = ls.disvecinf(x, y, aq)
+                i += ls.nparam
+        return rv
 
     def dischargeinf(self):
-        rv = np.zeros((self.nls, self.lslist[0].nparam))
-        for i, ls in enumerate(self.lslist):
-            rv[i] = ls.dischargeinf()
-        return rv.ravel()
+        return np.concatenate([ls.dischargeinf() for ls in self.lslist])
 
     def discharge_per_linesink(self):
-        """Discharge of the linesinks in each layer.
+        """Discharge of each linesink in the string, in the layers it is screened in.
 
         Returns
         -------
-        rv : np.array
-            array of shape (nlay, nlinesinks)
+        array or list of arrays
+            Shape (nls, nlayers) when all linesinks have the same number of
+            layers; otherwise a list of (linesink nlayers,) arrays.
         """
-        Qls = self.parameters[:, 0] * self.dischargeinf()
-        Qls = Qls.reshape((self.nls, self.nlayers, self.order + 1))
-        Qls = Qls.sum(axis=2)
-        rv = np.zeros((self.model.aq.naq, self.nls))
-        for i, q in enumerate(Qls):
-            rv[self.layers[i], i] += q
-        return rv
+        rv = []
+        j = 0
+        for ls in self.lslist:
+            nparam = ls.nparam
+            q = self.parameters[j : j + nparam, 0] * ls.dischargeinf()
+            rv.append(q.reshape((self.order + 1, ls.nlayers)).sum(axis=0))
+            j += nparam
+        return np.array(rv) if len(set(self.nlayers_per_child)) == 1 else rv
 
     def discharge(self):
         """Discharge of the element in each layer."""
-        rv = np.zeros(self.aq[0].naq)
-        Qls = self.parameters[:, 0] * self.dischargeinf()
-        Qls = Qls.reshape((self.nls, self.nlayers, self.order + 1))
-        Qls = np.sum(Qls, 2)
-        for i, q in enumerate(Qls):
-            rv[self.layers[i]] += q
-            # rv[self.layers] = np.sum(Qls.reshape(self.nls * (self.order + 1),
-            # self.nlayers), 0)
+        rv = np.zeros(self.model.aq.naq)
+        j = 0
+        for ls in self.lslist:
+            nparam = ls.nparam
+            q = self.parameters[j : j + nparam, 0] * ls.dischargeinf()
+            q = q.reshape((self.order + 1, ls.nlayers)).sum(axis=0)
+            np.add.at(rv, ls.layers, q)
+            j += nparam
         return rv
 
     def headinside(self):
-        return self.lslist[0].headinside()[0]
+        """Head inside each linesink (first control point) in each of its layers.
+
+        Returns
+        -------
+        array or list of arrays
+            Shape (nls, nlayers) when all linesinks have the same number of
+            layers; otherwise a list of (linesink nlayers,) arrays.
+        """
+        rv = [ls.headinside() for ls in self.lslist]
+        return np.array(rv) if len(set(self.nlayers_per_child)) == 1 else rv
 
     def changetrace(
         self, xyzt1, xyzt2, aq, layer, ltype, modellayer, direction, hstepmax
@@ -872,7 +886,7 @@ class LineSinkStringBase2(Element):
             ls.plot(layer=layer, ax=ax, **kwargs)
 
 
-class RiverString(LineSinkStringBase2):
+class RiverString(LineSinkStringBase):
     """String of head-specified line-sinks with optional width and resistance.
 
     Parameters
@@ -902,15 +916,16 @@ class RiverString(LineSinkStringBase2):
         order of all line-sinks in string
     dely : float (default  is 0)
         distance between control points and line
-    layers : scalar, list or array
-        layer(s) in which element is placed
-        if scalar: element is placed in this layer
-        if list or array: element is placed in all these layers
+    layers : int, list, or array
+        A scalar, flat list, or 1D array is broadcast to every segment. A 2D
+        array or nested list supplies one row per segment and may have unequal
+        row lengths. Flat lists are always broadcast; use nested single-item
+        rows such as ``[[0], [1]]`` for one layer per segment.
     label: str or None
 
     See Also
     --------
-    :class:`.River`
+    :class:`~timflow.steady.linesink.River`
     """
 
     def __init__(
@@ -929,7 +944,7 @@ class RiverString(LineSinkStringBase2):
         """Initialize a steady string of head-specified line-sinks."""
         if xy is None:
             xy = [(-1, 0), (1, 0)]
-        LineSinkStringBase2.__init__(
+        LineSinkStringBase.__init__(
             self,
             model,
             xy,
@@ -994,7 +1009,7 @@ class RiverString(LineSinkStringBase2):
                     addtomodel=False,
                 )
             )
-        LineSinkStringBase2.initialize(self)
+        LineSinkStringBase.initialize(self)
 
     def setparams(self, sol):
         self.parameters[:, 0] = sol
@@ -1052,10 +1067,11 @@ class DitchString(RiverString):
            * if scalar: the width of the stream that partially penetrates the aquifer
     order : int (default is 0)
         polynomial order or inflow along each line-sink in string
-    layers : scalar, list or array
-        layer(s) in which element is placed
-        if scalar: element is placed in this layer
-        if list or array: element is placed in all these layers
+    layers : int, list, or array
+        A scalar, flat list, or 1D array is broadcast to every segment. A 2D
+        array or nested list supplies one row per segment and may have unequal
+        row lengths. Flat lists are always broadcast; use nested single-item
+        rows such as ``[[0], [1]]`` for one layer per segment.
     dely : float (default  is 0)
         distance between control points and line
     label: str or None
@@ -1077,6 +1093,7 @@ class DitchString(RiverString):
         layers=0,
         dely=0,
         label=None,
+        name="DitchString",
     ):
         """Initialize a steady string of discharge-specified line-sinks."""
         if xy is None:
@@ -1092,7 +1109,7 @@ class DitchString(RiverString):
             dely=dely,
             layers=layers,
             label=label,
-            name="DitchString",
+            name=name,
         )
         self.Qls = Qls
 
@@ -1134,11 +1151,11 @@ class LineSinkDitch(Ditch):
 
 
 class LineSinkDitchString(DitchString):
-    """Deprecated alias for :class:`.DitchString`.
+    """Deprecated alias for :class:`~timflow.steady.linesink.DitchString`.
 
     .. deprecated::
-        Use :class:`.DitchString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linesink.DitchString` instead. This alias will
+        be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -1151,11 +1168,11 @@ class LineSinkDitchString(DitchString):
 
 
 class HeadLineSink(River):
-    """Deprecated alias for :class:`.River`.
+    """Deprecated alias for :class:`~timflow.steady.linesink.River`.
 
     .. deprecated::
-        Use :class:`.River` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linesink.River` instead. This alias will be
+        removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -1168,11 +1185,11 @@ class HeadLineSink(River):
 
 
 class HeadLineSinkString(RiverString):
-    """Deprecated alias for :class:`.RiverString`.
+    """Deprecated alias for :class:`~timflow.steady.linesink.RiverString`.
 
     .. deprecated::
-        Use :class:`.RiverString` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linesink.RiverString` instead. This alias will
+        be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -1203,8 +1220,11 @@ class CollectorWell(DitchString):
         radius of the collector well arms
     res : float
         resistance of the well screen
-    layers : int, array or list
-        layer (int) or layers (list or array) where well is screened
+    layers : int, list, or array
+        A scalar, flat list, or 1D array is broadcast to every segment. A 2D
+        array or nested list supplies one row per segment and may have unequal
+        row lengths. Flat lists are always broadcast; use nested single-item
+        rows such as ``[[0], [1]]`` for one layer per segment.
     order : int
         order of the line sink elements
     label : string, optional
@@ -1231,6 +1251,7 @@ class CollectorWell(DitchString):
         layers=0,
         order=0,
         label=None,
+        name="CollectorWell",
     ):
         """Initialize a steady collector well made of line-sink arms."""
         super().__init__(
@@ -1242,8 +1263,8 @@ class CollectorWell(DitchString):
             order=order,
             dely=rw,
             label=label,
+            name=name,
         )
-        self.name = "CollectorWell"
 
 
 class RadialCollectorWell(CollectorWell):
@@ -1268,14 +1289,17 @@ class RadialCollectorWell(CollectorWell):
         radius of the caisson
     rw : float
         radius of the arms
-    nls : int
+    nls : int or array
         number of line sinks per arm
     Qw : float
         total discharge of the collector well
     res : float
         resistance of the arms
-    layers : int, array or list
-        layer(s) in which the well is screened
+    layers : int, list, or array
+        A scalar or flat sequence is broadcast to every arm. A 2D array or
+        nested sequence supplies one row of layers per arm; rows may have
+        unequal lengths. Use nested single-item rows such as ``[[0], [1]]``
+        for one layer per arm. Each arm's layers apply to all its segments.
     label : string, optional
         label of the collector well
 
@@ -1305,18 +1329,16 @@ class RadialCollectorWell(CollectorWell):
         res=0.0,
         layers=0,
         label=None,
+        name="RadialCollectorWell",
     ):
         """Initialize a radial steady collector well."""
         if np.isscalar(angle):
             angle = np.deg2rad(angle) + np.linspace(0, 2 * np.pi, narms + 1)[:-1]
         else:
             angle = np.deg2rad(angle)
-        if np.isscalar(L):
-            L = L * np.ones(narms)
         if np.isscalar(nls):
             nls = nls * np.ones(narms, dtype="int")
-        if np.isscalar(layers):
-            layers = layers * np.ones(narms, dtype="int")
+        layers = parse_layers_for_string_element(layers, narms)
         xy, layers = self.compute_xy(x, y, rcaisson, narms, nls, L, angle, layers)
         super().__init__(
             model,
@@ -1326,8 +1348,8 @@ class RadialCollectorWell(CollectorWell):
             res=res,
             layers=layers,
             label=label,
+            name=name,
         )
-        self.name = "RadialCollectorWell"
         self.iarm = np.cumsum(np.hstack((0, nls)))  # starting index of arms
 
     def compute_xy(self, x, y, rcaisson, narms, nls, L, angle, layer_arms):
@@ -1349,15 +1371,22 @@ class RadialCollectorWell(CollectorWell):
             angle of first arm or of each arm
         rcaisson : float
             radius of the caisson
+        layer_arms : list or array
+            Layer indices for each arm, with one row per arm.
 
         Returns
         -------
         xy : np.array
             array of shape (N, 4) with start and end coordinates of the line sinks
             on each row: [(x1, y1, x2, y2), ...]
+        layers : list
+            Layer indices for each line sink, in the same order as ``xy``.
         """
         xy = np.empty((np.sum(nls), 4))
-        layers = np.empty(np.sum(nls), dtype="int")
+        layers = []
+        if isinstance(L, (int, float)):
+            L = L * np.ones(narms)
+        i0 = 0
         for i in range(narms):
             x = rcaisson * np.cos(angle[i]) + np.linspace(0, L[i], nls[i] + 1) * np.cos(
                 angle[i]
@@ -1365,12 +1394,12 @@ class RadialCollectorWell(CollectorWell):
             y = rcaisson * np.sin(angle[i]) + np.linspace(0, L[i], nls[i] + 1) * np.sin(
                 angle[i]
             )
-            i0 = np.sum(nls[:i])
             xy[i0 : i0 + nls[i], 0] = x[:-1]
             xy[i0 : i0 + nls[i], 1] = y[:-1]
             xy[i0 : i0 + nls[i], 2] = x[1:]
             xy[i0 : i0 + nls[i], 3] = y[1:]
-            layers[i0 : i0 + nls[i]] = layer_arms[i]
+            layers.extend([list(layer_arms[i]) for _ in range(nls[i])])
+            i0 += nls[i]
         return xy, layers
 
     def discharge_per_arm(self):

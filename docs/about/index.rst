@@ -5,6 +5,15 @@ If you use timflow in your research or professional work, please cite the releva
 publications. This helps support continued development and recognizes the scientific
 contributions that make timflow possible.
 
+Timflow
+-------
+
+.. bibliography:: publications.bib
+    :list: bullet
+
+    bakker_timflow_2026
+    
+
 Steady flow
 -----------
 

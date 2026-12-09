@@ -51,13 +51,16 @@ class Element(ABC):
         self.nlayers = len(self.layers)
         self.inhomelement = inhomelement  # tag inhomelements
         #
-        tsandbc = np.atleast_2d(tsandbc).astype(float)
+        self.tsandbc = np.atleast_2d(tsandbc).astype(float)
         tsandbc_error = (
             "tsandQ or tsandh need to be 2D lists"
             + " or arrays, like [(0, 1), (2, 5), (8, 0)] "
         )
-        assert tsandbc.shape[1] == 2, tsandbc_error
-        self.tstart, self.bcin = tsandbc[:, 0] - self.model.tstart, tsandbc[:, 1]
+        assert self.tsandbc.shape[1] == 2, tsandbc_error
+        self.tstart, self.bcin = (
+            self.tsandbc[:, 0] - self.model.tstart,
+            self.tsandbc[:, 1],
+        )
         if self.tstart[0] > 0:
             self.tstart = np.hstack((np.zeros(1), self.tstart))
             self.bcin = np.hstack((np.zeros(1), self.bcin))
@@ -333,3 +336,31 @@ class Element(ABC):
     @abstractmethod
     def plot(self, ax=None):
         """Plot the element."""
+
+    def get_bc(self, t):
+        """Get the boundary condition at time(s) t.
+
+        Parameters
+        ----------
+        t : scalar or array
+            Time(s) at which to get the boundary condition.
+
+        Returns
+        -------
+        bc : scalar or array
+            Boundary condition(s) at time t.
+        """
+        t = np.atleast_1d(t)
+        bc = np.zeros_like(t, dtype=float)
+
+        if self.ntstart == 1:
+            bc[t >= self.tstart[0]] = self.bcin[0]
+        else:
+            for itime in range(self.ntstart):
+                if itime == self.ntstart - 1:
+                    mask = t >= self.tstart[itime]
+                else:
+                    mask = (t >= self.tstart[itime]) & (t < self.tstart[itime + 1])
+                bc[mask] = self.bcin[itime]
+
+        return bc if len(bc) > 1 else bc[0]
