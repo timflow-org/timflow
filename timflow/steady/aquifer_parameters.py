@@ -5,9 +5,11 @@ Utilities to compute derived parameters for multi-layer and 3D aquifer setups.
 
 import numpy as np
 
+from timflow.utils import _atleast_1d_float, _broadcast, _resolve_porosity
 
-def param_maq(kaq, z, c, npor, top):
-    """Computes the parameters for a ModelBase from input for ModelMaq.
+
+def param_maq(kaq, z, c, poraq=0.3, porll=0.3, top="conf", npor=None):
+    """Compute the parameters for a ModelMaq from user input.
 
     Parameters
     ----------
@@ -17,10 +19,15 @@ def param_maq(kaq, z, c, npor, top):
         Elevations of the tops of the layers.
     c : float or array of floats
         Resistance of the leaky layers.
-    npor : float or array of floats
+    poraq : float or array of floats
         Porosity of the aquifer(s).
+    porll : float or array of floats
+        Porosity of the leaky layers.
     top : string
         'conf' for confined aquifer on top, 'semi' for semi-confined aquifer on top.
+    npor : float or array of floats, optional
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
 
     Returns
     -------
@@ -28,54 +35,47 @@ def param_maq(kaq, z, c, npor, top):
         Hydraulic conductivity of the aquifer(s).
     c : array of floats
         Resistance of the leaky layers.
-    npor : array of floats
+    poraq : float or array of floats
         Porosity of the aquifer(s).
+    porll : float or array of floats
+        Porosity of the leaky layers.
     ltype : array of strings
-        Type of the layers: 'a' for aquifer, 'l' for leaky layer.
+        Type of each layer: 'a' for aquifer, 'l' for leaky layer.
     """
-    #
-    kaq = np.atleast_1d(kaq).astype("d")
-    z = np.atleast_1d(z).astype("d")
-    c = np.atleast_1d(c).astype("d")
-    npor = np.atleast_1d(npor).astype("d")
+    kaq = _atleast_1d_float(kaq)
+    z = _atleast_1d_float(z)
+    c = _atleast_1d_float(c)
     if top.startswith("con"):
-        Naq = int(len(z) / 2)
-        ltype = np.array(list((Naq - 1) * "al" + "a"))
-    else:  # leaky layer on top
-        Naq = int((len(z) - 1) / 2)
-        ltype = np.array(list(Naq * "la"))
-    if len(kaq) == 1:
-        kaq = kaq * np.ones(Naq)
-    assert len(kaq) == Naq, "Error: length of kaq needs to be 1 or " + str(Naq)
-    H = z[:-1] - z[1:]
-    assert np.all(H >= 0), "Error: Not all layers thicknesses are non-negative " + str(H)
-    if top.startswith("con"):
-        if len(c) == 1:
-            c = c * np.ones(Naq - 1)
-        if len(npor) == 1:
-            npor = npor * np.ones(2 * Naq - 1)
-        assert len(c) == Naq - 1, "Error: Length of c needs to be 1 or " + str(Naq - 1)
-        assert len(npor) == 2 * Naq - 1, "Error: Length of npor needs to be 1 or " + str(
-            2 * Naq - 1
+        assert len(z) % 2 == 0, (
+            "Error: length of z must be 2 * number of aquifers "
+            "when the top boundary is confined"
         )
-        c = np.hstack((1e100, c))
+        naq = len(z) // 2
+        ltype = np.array(list((naq - 1) * "al" + "a"))
+        nll = naq - 1  # leaky layers between the aquifers
     else:  # leaky layer on top
         assert len(z) % 2 == 1, (
-            "Error: Length of z must be 2 * number of aquifers + 1 "
-            "when topboundary is leaky in Model"
+            "Error: length of z must be 2 * number of aquifers + 1 "
+            "when the top boundary is leaky"
         )
-        if len(c) == 1:
-            c = c * np.ones(Naq)
-        if len(npor) == 1:
-            npor = npor * np.ones(2 * Naq)
-        assert len(c) == Naq, "Error: Length of c needs to be 1 or " + str(Naq)
-        assert len(npor) == 2 * Naq, "Error: Length of npor needs to be 1 or " + str(
-            2 * Naq
-        )
-    return kaq, c, npor, ltype
+        naq = (len(z) - 1) // 2
+        ltype = np.array(list(naq * "la"))
+        nll = naq
+    kaq = _broadcast(kaq, naq, "kaq")
+    c = _broadcast(c, nll, "c")
+    H = z[:-1] - z[1:]
+    assert np.all(H >= 0), "Error: not all layer thicknesses are non-negative " + str(H)
+    poraq, porll = _resolve_porosity(poraq, porll, npor, ltype)
+    poraq = _broadcast(poraq, naq, "poraq")
+    porll = _broadcast(porll, nll, "porll")
+    if top.startswith("con"):
+        # the confined top boundary acts as a leaky layer with huge resistance
+        c = np.hstack((1e100, c))
+        porll = np.hstack((1.0, porll))  # dummy porosity of the top boundary
+    return kaq, c, poraq, porll, ltype
 
 
-def param_3d(kaq, z, kzoverkh, npor, top="conf", topres=0):
+def param_3d(kaq, z, kzoverkh, poraq=0.3, porll=0.3, top="conf", topres=0, npor=None):
     """Computes the parameters for a ModelBase from input for Model3D.
 
     Parameters
@@ -86,56 +86,59 @@ def param_3d(kaq, z, kzoverkh, npor, top="conf", topres=0):
         Elevations of the tops of the layers.
     kzoverkh : float or array of floats
         Vertical to horizontal hydraulic conductivity ratio of the aquifer(s).
-    npor : float or array of floats
-        Porosity of the aquifer(s).
+    poraq : float or array of floats
+        Porosity of the aquifer layers.
+    porll : float or array of floats
+        Porosity of the leaky layers.
     top : string
         'conf' for confined aquifer on top, 'semi' for semi-confined aquifer on top.
     topres : float
         Resistance of the top leaky layer when top is 'semi'.
+    npor : float or array of floats, optional
+        Deprecated, use `poraq` and `porll` instead. Overrides `poraq`/`porll` if
+        provided.
 
     Returns
     -------
     kaq : array of floats
-        Hydraulic conductivity of the aquifer(s).
+        Hydraulic conductivity of each layer (length naq).
+    kzoverkh : array of floats
+        Vertical to horizontal conductivity ratio of each layer (length naq).
     c : array of floats
-        Resistance of the leaky layers.
-    npor : array of floats
-        Porosity of the aquifer(s).
+        Resistance between consecutive layers, including the top boundary
+        (1e100 for a confined top).
+    poraq : array of floats
+        Porosity of each aquifer layer (length naq).
+    porll : array of floats
+        Porosity of each leaky layer, including a dummy entry for a confined
+        top (length naq).
     ltype : array of strings
-        Type of the layers: 'a' for aquifer, 'l' for leaky layer.
+        Type of each layer: 'a' for aquifer, 'l' for leaky layer.
     """
-    kaq = np.atleast_1d(kaq).astype("d")
-    z = np.atleast_1d(z).astype("d")
-    kzoverkh = np.atleast_1d(kzoverkh).astype("d")
-    npor = np.atleast_1d(npor).astype("d")
+    kaq = _atleast_1d_float(kaq)
+    z = _atleast_1d_float(z)
+    kzoverkh = _atleast_1d_float(kzoverkh)
+    naq = len(z) - 1
     if top.startswith("con"):
-        Naq = len(z) - 1
-        ltype = np.array(Naq * ["a"])
+        ltype = np.array(naq * ["a"])
+        nll = naq - 1  # resistances between the layers
     elif top.startswith("sem"):
-        Naq = len(z) - 1
-        ltype = np.hstack(("l", Naq * ["a"]))
-    if len(kaq) == 1:
-        kaq = kaq * np.ones(Naq)
-    assert len(kaq) == Naq, "Error: length of kaq needs to be 1 or " + str(Naq)
-    if len(kzoverkh) == 1:
-        kzoverkh = kzoverkh * np.ones(Naq)
-    assert len(kzoverkh) == Naq, "Error: length of kzoverkh needs to be 1 or " + str(Naq)
-    if len(npor) == 1:
-        if top.startswith("con"):
-            npor = npor * np.ones(Naq)
-        elif top.startswith("sem"):
-            npor = npor * np.ones(Naq + 1)
-    if top.startswith("con"):
-        assert len(npor) == Naq, "Error: length of npor needs to be 1 or " + str(Naq)
-    elif top.startswith("sem"):
-        assert len(npor) == Naq + 1, "Error: length of npor needs to be 1 or " + str(
-            Naq + 1
-        )
+        ltype = np.hstack(("l", naq * ["a"]))
+        nll = naq  # top leaky layer plus the resistances between the layers
+    else:
+        raise ValueError("Error: top must be 'conf' or 'semi'")
+    kaq = _broadcast(kaq, naq, "kaq")
+    kzoverkh = _broadcast(kzoverkh, naq, "kzoverkh")
     H = z[:-1] - z[1:]
-    assert np.all(H >= 0), "Error: Not all layers thicknesses are non-negative " + str(H)
+    assert np.all(H >= 0), "Error: not all layer thicknesses are non-negative " + str(H)
+    poraq, porll = _resolve_porosity(poraq, porll, npor, ltype)
+    poraq = _broadcast(poraq, naq, "poraq")
+    porll = _broadcast(porll, nll, "porll")
+    # resistance between consecutive layers from the vertical conductivity
     c = 0.5 * H[:-1] / (kzoverkh[:-1] * kaq[:-1]) + 0.5 * H[1:] / (kzoverkh[1:] * kaq[1:])
     if top.startswith("con"):
         c = np.hstack((1e100, c))
-    elif top.startswith("sem"):
+        porll = np.hstack((1.0, porll))  # dummy porosity of the top boundary
+    else:  # semi-confined: add the resistance of the top leaky layer
         c = np.hstack((topres + 0.5 * H[0] / (kzoverkh[0] * kaq[0]), c))
-    return kaq, kzoverkh, c, npor, ltype
+    return kaq, kzoverkh, c, poraq, porll, ltype

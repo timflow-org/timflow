@@ -201,11 +201,11 @@ class LeakyWall1D(LineDoublet1D, LeakyWallEquation):
 
 @store_input
 class ImpLineDoublet1D(ImpermeableWall1D):
-    """Deprecated alias for :class:`.ImpermeableWall1D`.
+    """Deprecated alias for :class:`~timflow.steady.linedoublet1d.ImpermeableWall1D`.
 
     .. deprecated::
-        Use :class:`.ImpermeableWall1D` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linedoublet1d.ImpermeableWall1D` instead. This
+        alias will be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):
@@ -219,11 +219,11 @@ class ImpLineDoublet1D(ImpermeableWall1D):
 
 @store_input
 class LeakyLineDoublet1D(LeakyWall1D):
-    """Deprecated alias for :class:`.LeakyWall1D`.
+    """Deprecated alias for :class:`~timflow.steady.linedoublet1d.LeakyWall1D`.
 
     .. deprecated::
-        Use :class:`.LeakyWall1D` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.steady.linedoublet1d.LeakyWall1D` instead. This alias
+        will be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):

@@ -260,6 +260,8 @@ class LineSink1D(LineSink1DBase, MscreenEquation):
         label=None,
     ):
         """Initialize a transient 1D line-sink with a specified discharge."""
+        if isinstance(tsandq, str) and tsandq == "fixed":
+            tsandq = [(0, 0)]
         super().__init__(
             model,
             xls,
@@ -349,11 +351,11 @@ class River1D(LineSink1DBase, HeadEquation):
 
 
 class HeadLineSink1D(River1D):
-    """Deprecated alias for :class:`.River1D`.
+    """Deprecated alias for :class:`~timflow.transient.linesink1d.River1D`.
 
     .. deprecated::
-        Use :class:`.River1D` instead. This alias will be removed in a
-        future version.
+        Use :class:`~timflow.transient.linesink1d.River1D` instead. This alias will
+        be removed in a future version.
     """
 
     def __init__(self, *args, **kwargs):

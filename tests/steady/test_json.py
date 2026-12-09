@@ -54,7 +54,7 @@ def test_model_maq_wells(component: str, kwargs: dict, tmp_path) -> None:
     model_in = tfs.ModelMaq()
     getattr(tfs, component)(model_in, **kwargs)
     model_in.solve()
-    
+
     model_in.to_json(file_path)
 
     model_out: tfs.ModelMaq = tfs.ModelMaq.from_json(file_path)
@@ -305,7 +305,7 @@ def test_model_xsection(component: str, kwargs: dict, tmp_path) -> None:
 @pytest.mark.parametrize(
     ("component", "kwargs"),
     [
-        ("LeakyWall1D", {"res":0.5}),
+        ("LeakyWall1D", {"res": 0.5}),
         ("LineSink1D", {}),
         ("River1D", {}),
     ],
@@ -326,6 +326,7 @@ def test_model_xsection_1D(component: str, kwargs: dict, tmp_path) -> None:
     assert model_out is not model_in
     # Assert all kwargs are the same
     assert model_out.to_dict() == model_in.to_dict()
+
 
 def test_model_xsection_wall(tmp_path) -> None:
     file_path: Path = tmp_path / "xsection.json"

@@ -31,7 +31,15 @@ extensions = [
 ]
 
 # templates_path = ["_templates"]
-exclude_patterns = ["_build", "_templates", "Thumbs.db", ".DS_Store"]
+exclude_patterns = [
+    "_build",
+    "_templates",
+    "Thumbs.db",
+    ".DS_Store",
+    "steady/04benchmarks/besselnumba_timing.ipynb",
+    "steady/04benchmarks/large_diameter_experimental.ipynb",
+    "transient/05benchmarks/synthetic0_data.ipynb",
+]
 
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
@@ -73,10 +81,11 @@ autosectionlabel_prefix_document = True
 
 # -- AutoAPI settings -----------------------------------------------------------------
 autoapi_dirs = ["../timflow/steady", "../timflow/transient", "../timflow/bessel"]
+autoapi_ignore = ["*/besselnumba_old.py"]
 autoapi_root = "api"
 autoapi_options = [
     "show-module-summary",
-    "inherited-members",
+    # "inherited-members",
     "show-inheritance",
 ]
 autoapi_own_page_level = "class"
@@ -120,6 +129,7 @@ nb_execution_excludepatterns = [
 
 myst_enable_extensions = ["dollarmath", "amsmath", "html_image"]
 myst_dmath_double_inline = True
+myst_heading_anchors = 3
 
 nb_merge_streams = True
 
