@@ -203,7 +203,7 @@ class LeakyWallEquation:
                     mat[istart : istart + self.nlayers, ieq : ieq + e.nunknowns, :] = (
                         qx * self.cosout[icp] + qy * self.sinout[icp]
                     )
-                    if e is self:
+                    if (e is self) or (e is self.parent):
                         hmin = (
                             e.potinflayers(self.xcneg[icp], self.ycneg[icp], self.layers)
                             / self.aq.T[self.layers][:, np.newaxis, np.newaxis]

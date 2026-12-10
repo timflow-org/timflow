@@ -63,6 +63,7 @@ class Element(ABC):
                 "Timflow error: label " + self.label + " already exists"
             )
         self.rzero = 30
+        self.parent = None # used in string elements
 
     def setbc(self):
         """Parse the raw tsandbc time series and compute step-wise bc.

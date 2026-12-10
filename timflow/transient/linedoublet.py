@@ -295,6 +295,7 @@ class LineDoubletStringBase(Element):
     def initialize(self):
         for ld in self.ldlist:
             ld.initialize()
+            ld.parent = self
         self.nparam = sum(ld.nparam for ld in self.ldlist)
         self.nunknowns = self.nparam
         self.parameters = np.zeros(
