@@ -1685,26 +1685,26 @@ class Calibrate:
         dz: float = 2.0,
         fontsize: float | str | None = None,
     ) -> plt.Axes:
-        """Plot cross-section of model with calibration points.
+        """Plot cross-section of model with piezometers.
 
-        Calibration points at the same x-coordinate are fanned out from shallow
-        (left) to deep (right), so that their lines and labels do not overlap.
+        Piezometers at the same x-coordinate are fanned out from shallow (left)
+        to deep (right), so that their lines and labels do not overlap.
 
         Parameters
         ----------
         ax : matplotlib.axes.Axes, optional
             axes to plot on (the default is None, which creates a new figure)
         labels : bool, optional
-            add the names of the calibration points (the default is True)
+            add the names of the piezometers (the default is True)
         color : str, optional
-            color of all calibration points (the default is None, which gives each
+            color of all piezometers (the default is None, which gives each
             layer its own color: 'C1' for layer 0, 'C2' for layer 1, etc.)
         dx : float, optional
-            horizontal distance between calibration points at the same
+            horizontal distance between piezometers at the same
             x-coordinate (the default is 1.0)
         dz : float, optional
-            vertical distance between the labels of calibration points at the
-            same x-coordinate (the default is 2.0)
+            vertical distance between the labels of piezometers at the same
+            x-coordinate (the default is 2.0)
         fontsize : float or str, optional
             font size of the labels, e.g. 8 or "small" (the default is None,
             which uses the matplotlib default)
