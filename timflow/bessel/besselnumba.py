@@ -1377,9 +1377,7 @@ def besselld_int_ho_qxqy(x, y, z1, z2, lab, order, d1, d2):
     term1 = bigx / (biga**2) * omega[:-1]
     term2 = -1 / (biga**2) * omega[1:]
     term3 = 4 * np.pi * ahat[0] * omegalap.imag
-    qx = (
-        -(2 / L) * bigy / (2 * np.pi * biglab**2) * (term1 + term2 + term3)
-    ) 
+    qx = -(2 / L) * bigy / (2 * np.pi * biglab**2) * (term1 + term2 + term3)
 
     term1 = omega_pot
     term2 = bigy / (biga**2) * omega[:-1]
