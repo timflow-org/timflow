@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from timflow.bessel.besselnumba import disbeslsv, potbeslsv
-from timflow.steady.controlpoints import controlpoints, strengthinf_controlpoints
+from timflow.controlpoints import controlpoints, strengthinf_controlpoints
 from timflow.steady.element import Element
 from timflow.steady.equation import HeadEquation
 from timflow.utils import parse_layers_for_string_element

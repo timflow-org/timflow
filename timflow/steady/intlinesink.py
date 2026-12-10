@@ -6,7 +6,7 @@ Used by inhomogeneities.
 
 import numpy as np
 
-from timflow.steady.controlpoints import controlpoints
+from timflow.controlpoints import controlpoints
 from timflow.steady.equation import (
     DisvecDiffEquation2,
     HeadDiffEquation2,
