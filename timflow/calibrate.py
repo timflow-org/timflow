@@ -1683,6 +1683,7 @@ class Calibrate:
         color: str | None = None,
         dx: float = 1.0,
         dz: float = 2.0,
+        fontsize: float | str | None = None,
     ) -> plt.Axes:
         """Plot cross-section of model with calibration points.
 
@@ -1704,6 +1705,9 @@ class Calibrate:
         dz : float, optional
             vertical distance between the labels of calibration points at the
             same x-coordinate (the default is 2.0)
+        fontsize : float or str, optional
+            font size of the labels, e.g. 8 or "small" (the default is None,
+            which uses the matplotlib default)
 
         Returns
         -------
@@ -1733,5 +1737,14 @@ class Calibrate:
                 ax.plot([x, x], [zpb_top, zpb_bot], c=c, ls="dotted")
                 ax.plot([x, x], [zlabel, zpb_top], c=c, ls="solid", lw=1.0)
                 if labels:
-                    ax.text(x, zlabel, key, ha="left", va="bottom", rotation=45, c=c)
+                    ax.text(
+                        x,
+                        zlabel,
+                        key,
+                        ha="left",
+                        va="bottom",
+                        rotation=45,
+                        c=c,
+                        fontsize=fontsize,
+                    )
         return ax

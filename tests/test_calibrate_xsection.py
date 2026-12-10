@@ -110,3 +110,12 @@ def test_xsection_steady_model_only(ml):
     assert labels["a"] == (5.0, 1.0, to_rgba("C2"))
     assert (5.0, (-20.0, -40.0), to_rgba("C2")) in dotted
     plt.close("all")
+
+
+def test_xsection_fontsize(cal):
+    ax = cal.xsection(fontsize=8)
+    assert {txt.get_fontsize() for txt in ax.texts} == {8.0}
+    default = plt.rcParams["font.size"]
+    ax = cal.xsection()
+    assert {txt.get_fontsize() for txt in ax.texts} == {default}
+    plt.close("all")
