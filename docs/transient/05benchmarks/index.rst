@@ -11,6 +11,7 @@ timflow solutions or understand the numerical accuracy of specific features.
 - :doc:`compare_wells_linesink`
 - :doc:`well_near_river_or_wall`
 - :doc:`well_near_leaky_river`
+- :doc:`well_near_leaky_fault`
 - :doc:`well_benchmarks`
 - :doc:`line-sink-ditch`
 - :doc:`test_line_elements`
@@ -29,6 +30,7 @@ timflow solutions or understand the numerical accuracy of specific features.
     compare_wells_linesink
     well_near_river_or_wall
     well_near_leaky_river
+    well_near_leaky_fault
     well_benchmarks
     line-sink-ditch
     test_line_elements

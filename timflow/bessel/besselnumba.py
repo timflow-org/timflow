@@ -1001,13 +1001,14 @@ def bessells_int_ho_qxqy(x, y, z1, z2, lab, order, d1, d2):
 
     omega = Fp(x, y, z1, z2, biga, order + 1, d1, d2, atil, btil, nt - 1)
     omegalap = lapld_int_ho_d1d2(x, y, z1, z2, order, d1, d2)
-    term1 = 1 / (2 * np.pi * biga**2) * bigx * omega[:-1]
-    term2 = -1 / (2 * np.pi * biga**2) * omega[1:]
-    term3 = 2 * ahat[0] * omegalap.imag
-    qx = term1 + term2 + term3
-    term1 = 1 / (2 * np.pi * biga**2) * bigy * omega[:-1]
-    term3 = 2 * ahat[0] * omegalap.real
-    qy = term1 + term3
+    term1 = bigx / (biga**2) * omega[:-1]
+    term2 = -1 / (biga**2) * omega[1:]
+    term3 = 4 * np.pi * ahat[0] * omegalap.imag
+    # Note: qx and qy are already scaled by L / 2
+    qx = 1 / (2 * np.pi) * (term1 + term2 + term3)
+    term1 = bigy / (biga**2) * omega[:-1]
+    term3 = 4 * np.pi * ahat[0] * omegalap.real
+    qy = 1 / (2 * np.pi) * (term1 + term3)
 
     qxqy = np.zeros(2 * order + 2, dtype=np.complex128)
     qxqy[: order + 1] = qx * np.cos(angz) - qy * np.sin(angz)
@@ -1373,15 +1374,16 @@ def besselld_int_ho_qxqy(x, y, z1, z2, lab, order, d1, d2):
     omegalap = lapld_int_ho_d1d2(x, y, z1, z2, order, d1, d2)
     wlap = lapld_int_ho_wdis_d1d2(x, y, z1, z2, order, d1, d2)
 
-    term1 = bigx / (2 * np.pi * biga**2) * omega[:-1]
-    term2 = -1 / (2 * np.pi * biga**2) * omega[1:]
-    term3 = 2 * ahat[0] * omegalap.imag
-    qx = -2 * bigy / (L * biglab**2) * (term1 + term2 + term3)  # + wlap.real
+    term1 = bigx / (biga**2) * omega[:-1]
+    term2 = -1 / (biga**2) * omega[1:]
+    term3 = 4 * np.pi * ahat[0] * omegalap.imag
+    qx = -(2 / L) * bigy / (2 * np.pi * biglab**2) * (term1 + term2 + term3)
 
-    term1 = 1 / (2.0 * np.pi * biglab**2) * 2 / L * omega_pot
-    term2 = bigy / (2 * np.pi * biga**2) * omega[:-1]
-    term3 = 2 * ahat[0] * omegalap.real
-    qy = -term1 - 2 * bigy / (L * biglab**2) * (term2 + term3)  # - wlap.imag
+    term1 = omega_pot
+    term2 = bigy / (biga**2) * omega[:-1]
+    term3 = 4 * np.pi * ahat[0] * omegalap.real
+    qy = 1 / (2.0 * np.pi * biglab**2) * (term1 + bigy * (term2 + term3))  # - wlap.imag
+    qy = -(2 / L) * qy  # properly scaled
 
     qxqy = np.zeros(2 * order + 2, dtype=np.complex128)
     qxqy[: order + 1] = qx * np.cos(angz) - qy * np.sin(angz) + wlap.real
@@ -1497,7 +1499,6 @@ def besselldqxqyv2(x, y, z1, z2, lab, order, R):
     nlab = len(lab)
     qxqy = np.zeros((2 * (order + 1), nlab), dtype=np.complex128)
     nterms = order + 1
-    # nhalf = nlab * (order + 1)
     d1, d2 = find_d1d2(z1, z2, complex(x, y), R * np.abs(lab[0]))
     for n in range(nlab):
         qxqylab = besselldqxqy(x, y, z1, z2, lab[n], order, d1, d2)
@@ -1527,7 +1528,6 @@ def besselldqxqy(x, y, z1, z2, lab, order, d1in, d2in):
 
     L = np.abs(z2 - z1)
 
-    # print *,'Lnear*np.abs(lab) ',Lnear*np.abs(lab)
     if L < Lnear * np.abs(lab):  # No need to break integral up
         if np.abs(z - 0.5 * (z1 + z2)) < 0.5 * Lnear * L:  # Do integration
             qxqy = besselld_int_ho_qxqy(x, y, z1, z2, lab, order, d1in, d2in)
@@ -1536,7 +1536,6 @@ def besselldqxqy(x, y, z1, z2, lab, order, d1in, d2in):
 
     else:  # Break integral up in parts
         Nls = int(np.ceil(L / (Lnear * np.abs(lab))))
-        # print *,'NLS ',Nls
         delta = 2 / Nls
         delz = (z2 - z1) / Nls
         L = np.abs(delz)

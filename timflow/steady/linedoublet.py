@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from timflow.bessel.besselnumba import disbesldv, potbesldv
-from timflow.steady.controlpoints import controlpoints
+from timflow.controlpoints import controlpoints
 from timflow.steady.element import Element
 from timflow.steady.equation import DisvecEquation, LeakyWallEquation
 from timflow.utils import parse_layers_for_string_element
