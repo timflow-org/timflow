@@ -1675,3 +1675,76 @@ class Calibrate:
         axes[-1].set_xlabel(f"time{time_unit}")
         fig.align_ylabels(axes)
         return fig, axes
+
+    def xsection(
+        self,
+        ax: plt.Axes | None = None,
+        labels: bool = True,
+        color: str | None = None,
+        dx: float = 1.0,
+        dz: float = 2.0,
+        fontsize: float | str | None = None,
+    ) -> plt.Axes:
+        """Plot cross-section of model with piezometers.
+
+        Piezometers at the same x-coordinate are fanned out from shallow (left)
+        to deep (right), so that their lines and labels do not overlap.
+
+        Parameters
+        ----------
+        ax : matplotlib.axes.Axes, optional
+            axes to plot on (the default is None, which creates a new figure)
+        labels : bool, optional
+            add the names of the piezometers (the default is True)
+        color : str, optional
+            color of all piezometers (the default is None, which gives each
+            layer its own color: 'C1' for layer 0, 'C2' for layer 1, etc.)
+        dx : float, optional
+            horizontal distance between piezometers at the same
+            x-coordinate (the default is 1.0)
+        dz : float, optional
+            vertical distance between the labels of piezometers at the same
+            x-coordinate (the default is 2.0)
+        fontsize : float or str, optional
+            font size of the labels, e.g. 8 or "small" (the default is None,
+            which uses the matplotlib default)
+
+        Returns
+        -------
+        ax : matplotlib.axes.Axes
+        """
+        if ax is None:
+            _, ax = plt.subplots()
+        model = (
+            self.transient_model
+            if self.transient_model is not None
+            else self.steady_model
+        )
+        xgroups = {}
+        for key, s in self.observations_dict.items():
+            layer = int(np.atleast_1d(s.layer)[0])
+            xgroups.setdefault(s.x, []).append((key, s, layer))
+        for items in xgroups.values():
+            items.sort(key=lambda item: item[2])  # from shallow to deep
+            for i, (key, s, layer) in enumerate(items):
+                aq = model.aq.find_aquifer_data(s.x, s.y)
+                ztop = aq.z[0]
+                zpb_top = aq.zaqtop[layer]
+                zpb_bot = aq.zaqbot[layer]
+                c = f"C{layer + 1}" if color is None else color
+                x = s.x + i * dx
+                zlabel = ztop + 1 + (len(items) - 1 - i) * dz
+                ax.plot([x, x], [zpb_top, zpb_bot], c=c, ls="dotted")
+                ax.plot([x, x], [zlabel, zpb_top], c=c, ls="solid", lw=1.0)
+                if labels:
+                    ax.text(
+                        x,
+                        zlabel,
+                        key,
+                        ha="left",
+                        va="bottom",
+                        rotation=45,
+                        c=c,
+                        fontsize=fontsize,
+                    )
+        return ax
