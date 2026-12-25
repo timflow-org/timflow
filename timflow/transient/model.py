@@ -238,6 +238,8 @@ class Model:
             aq = self.aq.find_aquifer_data(x, y)
         if layers is None:
             layers = range(aq.naq)
+        else:
+            layers = np.atleast_1d(layers)
         nlayers = len(layers)
         time = np.atleast_1d(t) - self.tstart  # used to be ).copy()
         pot = np.zeros((self.ngvbc, aq.naq, self.npval), dtype=complex)
@@ -275,6 +277,8 @@ class Model:
             aq = self.aq.find_aquifer_data(x, y)
         if layers is None:
             layers = range(aq.naq)
+        else:
+            layers = np.atleast_1d(layers)
         nlayers = len(layers)
         time = np.atleast_1d(time) - self.tstart  # used to be ).copy()
         jtime = np.searchsorted(self.tintervals, time)[0] - 1
@@ -317,6 +321,8 @@ class Model:
             aq = self.aq.find_aquifer_data(x, y)
         if layers is None:
             layers = range(aq.naq)
+        else:
+            layers = np.atleast_1d(layers)
         nlayers = len(layers)
         time = np.atleast_1d(t) - self.tstart
         disx = np.zeros((self.ngvbc, aq.naq, self.npval), dtype=complex)
