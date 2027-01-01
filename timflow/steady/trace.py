@@ -36,8 +36,8 @@ def traceline(
         maximum horizontal step size [L]
     vstepfrac : scalar
         maximum vertical step as fraction of layer thickness
-    tmax : scalar
-        maximum travel time
+    tmax : scalar or None
+        maximum travel time, or None for no time limit
     nstepmax : int
         maximum number of steps
     win : list
@@ -247,20 +247,22 @@ def traceline(
             frac = abs((y0 - yw2) / (y1 - y0))
             x1, y1, z1, t1 = xyzt[-1] + frac * (xyztnew[0] - xyzt[-1])
             message = "reached window boundary"
-        if t1 > tmax:
-            frac = abs((tmax - t0) / (t1 - t0))
-            x1, y1, z1, t1 = xyzt[-1] + frac * (xyztnew[0] - xyzt[-1])
-            message = "reached tmax"
-        if frac > 0:  # at least one of the above 5 ifs was true
+        if frac >= 0:
             terminate = True
             xyztnew = [np.array([x1, y1, z1, t1])]
+        if tmax is not None and (t1 > tmax or (t1 == tmax and not terminate)):
+            if t1 > tmax:
+                frac = (tmax - t0) / (t1 - t0)
+                xyztnew = [xyzt[-1] + frac * (xyztnew[0] - xyzt[-1])]
+            terminate = True
+            message = "reached tmax"
         xyzt.extend(xyztnew)
         if len(xyztnew) == 2:
             layerlist.append(modellayer)
         elif len(xyztnew) > 3:
             print("len(xyztnew > 3 !")
             print(xyztnew)
-    else:
+    if not terminate:
         message = "reached nstepmax iterations"
     if not silent:
         print(message)
@@ -345,8 +347,8 @@ def tracelines(
         maximum horizontal step size [L]
     vstepfrac : scalar
         maximum vertical step as fraction of layer thickness
-    tmax : scalar
-        maximum travel time
+    tmax : scalar or None
+        maximum travel time, or None for no time limit
     nstepmax : int
         maximum number of steps
     silent : string
