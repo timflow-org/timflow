@@ -215,8 +215,8 @@ class WellBase(Element):
             maximum step in horizontal space
         vstepfrac : float
             maximum fraction of aquifer layer thickness during one step
-        tmax : scalar
-            maximum time
+        tmax : scalar or None
+            maximum time, or None for no time limit
         nstepmax : scalar(int)
             maximum number of steps
         silent : boolean or string
@@ -245,7 +245,7 @@ class WellBase(Element):
         for tr in traces:
             if tr["message"] == "reached nstepmax iterations":
                 reached_nstepmax += 1
-        if reached_nstepmax > 0:
+        if tmax is not None and reached_nstepmax > 0:
             warnings.warn(
                 f"nstepmax reached before reaching tmax in {reached_nstepmax} pathlines",
                 UserWarning,
